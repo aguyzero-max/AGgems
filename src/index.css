@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+/* Liquid Emerald Glass — style layers, in load order.
+   Tailwind v4 provides preflight + utilities; everything below is the custom
+   material system, layout and component styling for AGgems X. */
+@import "./styles/base.css";
+@import "./styles/chrome.css";
+@import "./styles/home.css";
+@import "./styles/emulator.css";
+@import "./styles/pages.css";
+@import "./styles/status.css";
+@import "./styles/responsive.css";

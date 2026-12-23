@@ -1,0 +1,311 @@
+# AGgems X — Liquid Emerald Glass
+
+**Version 11.0.0 — Made by AGuyProductions**
+
+A complete rebuild of the original AGgems site as a production-ready, single-page, multi-console emulator, hosted on GitHub Pages at **[aguyzero-max.github.io/AGgems](https://aguyzero-max.github.io/AGgems/)** from the public repository **[aguyzero-max/AGgems](https://github.com/aguyzero-max/AGgems)**. The green gem identity stays; the material, motion and architecture are new. Built with **Vite 8 + React 19 + TypeScript + Motion (motion/react) + Tailwind CSS v4 utilities + hand-written CSS layers**, with **EmulatorJS** embedded in an isolated same-origin iframe.
+
+> Your ROMs never leave your device. Files are read in the browser, passed to the player iframe as `File` objects, and turned into blob URLs inside that frame only.
+
+---
+
+## Quick start
+
+Requirements: Node 20.19+ or 22.12+ (developed on Node 24), npm.
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+npm run build      # tsc --noEmit && vite build → dist/
+npm run preview    # serves dist/ on http://localhost:4173
+npm run typecheck  # tsc --noEmit
+npm run assets     # regenerates PNG icons from public/favicon.svg
+```
+
+The dev and preview servers bind to `0.0.0.0` and send `Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Embedder-Policy: require-corp` on every response (see `vite.config.ts`) so the PSP core can use threads while you develop. If you open the dev server through a tunnel or preview hostname, allow that hostname for the session:
+
+```bash
+__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=your-host.example npm run dev
+```
+
+No `.env` file is required. Optional: `VITE_ENABLE_ANALYTICS=true` lets a dev build inject Vercel Analytics after opt-in (normally production-only). `VITE_BASE=/AGgems/` builds the site for the GitHub Pages subfolder; `npm run build` uses the domain root for Vercel and local preview.
+
+---
+
+## Routes
+
+| Route         | Page        | Notes                                                                 |
+| ------------- | ----------- | --------------------------------------------------------------------- |
+| `/`           | Home        | Gem hero, wordmark, tagline, seven-action glass grid, ambient field   |
+| `/emulator`   | Emulator    | Immersive header-less library, search, family filters, player overlay |
+| `/more-info`  | More Info   | ROM education, legal tone, Nintendo/Sega/Atari/Other accordions        |
+| `/downloads`  | Download ROMs | Legal sources and a homebrew-first guide                             |
+| `/netplay`    | Netplay Demo | Honest preview of the room UI; nothing connects or sends data yet     |
+| `/status`     | Status      | “All Systems Operational” hero, three live probes with liquid charts  |
+| `/about`      | About       | AGuyProductions profile and links                                     |
+| `/changelog`  | Changelog   | Version timeline                                                      |
+| `*`           | Not Found   | Same glass treatment and route transition                             |
+
+All routes are real URLs (deep-linkable). On Vercel they are rewritten to `/index.html`; on GitHub Pages the workflow copies `index.html` to `404.html` so deep links such as `/AGgems/emulator` boot the app and the client-side router shows the right page. Navigation after first load is client-side only: there is no full reload, no white flash and no lost scroll state when returning from a game.
+
+---
+
+## Architecture
+
+```
+index.html                     Meta, Open Graph, JSON-LD, manifest, pre-paint dark bg
+vercel.json                    Optional Vercel config: rewrite, COOP/COEP, caching, headers
+vite.config.ts                 Base path, React + Tailwind plugins, isolation headers, chunks
+.github/workflows/deploy.yml   Builds with VITE_BASE=/<repo>/ and deploys to GitHub Pages
+scripts/generate-assets.mjs    Sharp-based icon generation from favicon.svg
+LICENSE                        CC0 1.0 Universal
+public/
+  emulator-frame.html          EmulatorJS iframe bridge (boot protocol, status, activity)
+  favicon.svg                  Full-bleed app icon
+  icons/                       32, 180, 192, 512, maskable
+  manifest.webmanifest         PWA manifest + shortcuts (scope-relative URLs)
+  sw.js                        Shell service worker (production only, scope-relative)
+  og-image.jpg                 1200×630 social card
+  robots.txt, sitemap.xml
+src/
+  main.tsx                     React root, router basename, production-only SW registration
+  App.tsx                      Route stage machine, lazy routes, gem bridge, Header/Rail
+  index.css                    Tailwind import + CSS layer order
+  data/
+    version.ts                 VERSION = '11.0.0' source of truth
+    consoles.ts                26 systems, families, cores, extensions, search
+    changelog.ts               Release history rendered by the Changelog page
+  lib/
+    motion.ts                  Spring/tween tokens + shared variants
+    emulator.ts                Parent/frame message constants + payload types
+  hooks/
+    useGlassPointer.ts         One delegated pointer listener → --mx/--my on [data-glass]
+    useModalFocus.ts           Focus trap, initial focus, restore, Escape, scroll lock
+    useStatusMonitor.ts        Real timed probes for the Status page
+  components/
+    GemMark.tsx, XMark.tsx     Faceted emerald gem and the glass-cut X
+    AmbientBackground.tsx      Fixed orbs, light rays, shard field, noise
+    Header.tsx                 Floating glass nav + mobile menu (morphs out on /emulator)
+    VersionRail.tsx            Fixed “Version 11.0.0 — Made by AGuyProductions”
+    Privacy.tsx                Consent context, banner, preferences dialog, analytics gate
+    PageShell.tsx              Page/PageHeader stagger containers
+    ConsoleGlyph.tsx           Line-art console hardware icons
+    CategoryArt.tsx            Holographic hardware silhouettes for More Info
+    RomDropDialog.tsx          Portal dialog: pick/drop ROM (+ optional BIOS)
+    EmulatorSession.tsx        Portal immersive player, glass chrome, loading/error veil
+    ResponseChart.tsx          Hand-drawn-feeling cubic-bezier response-time chart
+    InlineFooter.tsx           Per-page footer + Privacy choices link
+  pages/                       Home, Emulator, MoreInfo, Downloads, Netplay, Status,
+                               About, Changelog, NotFound
+  styles/
+    base.css                   Tokens, reset extras, glass material, buttons, gems, modal base
+    chrome.css                 Ambient bg, header, menu, version rail, route gem, privacy
+    home.css                   Hero, action grid, floating cards
+    emulator.css               Library, console cards, drop dialog, player, chart
+    pages.css                  More Info, Downloads, Netplay, About, Changelog, 404
+    status.css                 Status hero, orbits, service cards
+    responsive.css             Breakpoints, touch degradation, short screens, reduced motion
+```
+
+Route chunks are lazy-loaded (`React.lazy` + `Suspense`), so the home page ships only React, Motion, the shared icons and the Home chunk. `vite.config.ts` splits `react`, `motion` and `lucide-react` into stable vendor chunks.
+
+---
+
+## “Liquid Emerald Glass” design system
+
+### Material
+
+- **Tokens** live at the top of `src/styles/base.css`: near-black green backgrounds (`#050a08` → `#0a1612`), luminous emerald accents, ink levels, radii, z-index scale, and `--ease-*` curves.
+- **Glass surfaces** use `.glass` (translucent emerald-black fill, 1px specular border, inset highlights, soft drop + inner glow) and `.glass--refract` for the interactive material.
+- **Cursor refraction** is handled by `useGlassPointer`: one `pointermove` listener, throttled with `requestAnimationFrame`, writes `--mx` / `--my` on the nearest `[data-glass]` element. CSS paints two slightly offset radial highlights at that point — a bright specular glare and a cool prism tint — which reads as chromatic separation without a real displacement filter or canvas cost. Touch devices skip the listener and keep the static top-left highlight.
+- **Specular edges** come from layered `inset` box-shadows on the same element; `.glass--refract::before/::after` render the moving highlights and vignette. A film-grain SVG data URI (`--noise`) adds the subtle frosted texture.
+- **Bloom and chromatic aberration are restricted to glow elements**: the gem, the X, primary buttons and status indicators. Text and panels stay crisp.
+- **Performance guardrails**: large `backdrop-filter` areas are avoided; grids and cards use transforms/opacity only; ambient orbs are static radial gradients with slow CSS animation; particles are a small fixed set of elements, not a per-frame canvas; `useGlassPointer` is a single listener instead of one per card. On `(hover: none)` the blur radius is reduced and two shards are hidden. `prefers-reduced-motion` collapses all animations and transitions.
+
+### Gem, X and ambient field
+
+- `GemMark` is an SVG with ten hand-tuned facets, a table gradient, rim stroke and optional sparkle. Light sweeps across it through CSS (`filter: hue-rotate` drift + a moving specular sheen in `base.css`), so it catches light without JavaScript.
+- `XMark` is a custom glass-cut X, not a font glyph; in the hero it sits beside the wordmark, in the header it is 14px.
+- `AmbientBackground` is fixed behind everything: three blurred green orbs, two slow corner light rays, drifting square glass shards (with slight mouse parallax via CSS variables set in App), and grain. It fades out on `/emulator` and during games.
+- No custom sound is included. The brief made it optional and restraint was preferred.
+
+### Motion
+
+Core library: **Motion 15 (`motion/react`)**. Shared tokens are in `src/lib/motion.ts`: `springSnappy` for chip/hover/press, `springSoft` for dialogs and hero-scale moves, `springGentle` for slow floats, `exitTween` for exits (leaving elements should not bounce or delay the next screen), and `routeEnter` for page entrances.
+
+- **Continuous route transitions** (`App.tsx`): the location is decoupled from what is displayed. When the path changes, `stage` flips to `out`; the current `<motion.main>` exits with a small lift and blur; `onExitComplete` swaps `displayLocation` in the same tick and enters the next page with opacity, lift and blur. No white frame is ever shown because `index.html` paints the dark background before CSS and the route never renders an empty stage.
+- **Gem bridge** (`App.tsx`, `.route-gem`): on every SPA path change (not the first load) the emerald gem scales/fades in at viewport centre, rotates through the transition and fades out. It is a fixed overlay outside `<main>`; reduced-motion visitors skip it.
+- **Page choreography**: `PageShell` is a stagger container; children opt in with `variants={fadeUp}`. Shared nav active pills use `layoutId="nav-active"`, filter chips use `layoutId="family-chip-active"` and the console grid uses `AnimatePresence mode="popLayout"` with `forwardRef` cards so filtering animates positions smoothly.
+- **Header morph**: `Header` is outside the route stage and stays mounted. On `/emulator` it exits upward; the emulator page supplies its own compact brand bar and “Home” button. The player renders through a `createPortal` to `document.body`; this is required because the route transition leaves a `filter` on `<main>`, and a filtered ancestor becomes the containing block for `position: fixed` descendants. Without the portal, the dialog and player would be positioned against the full document height instead of the viewport. `RomDropDialog` uses the same portal.
+- **Interactive springs**: cards and buttons use `whileHover` / `whileTap` spring states; the compile-time `MotionConfig reducedMotion="user"` in `App.tsx` plus CSS media queries both honour the OS setting.
+- **Command bar** (`EmulatorSession`): the player chrome wakes on pointer movement, forwards activity from inside the iframe (throttled to one `postMessage` per 800 ms), and dims to a quiet state after 3.4 s of idle while a game is running.
+- **Status indicators**: breathing dot/pulse animations are CSS keyframes; the orbit rings around the overall status are slow CSS rotations.
+
+---
+
+## EmulatorJS integration
+
+### Runtime flow
+
+1. Visitor picks a console in `/emulator` (search by name/alias/extension, or filter by family). The selected console opens `RomDropDialog` (portal) with a drag-and-drop zone and hidden file input.
+2. The dialog checks the extension against the console’s accepted list; mismatches show a non-blocking warning. Systems that need a BIOS show an optional BIOS picker. The file is never uploaded and no `fetch` is made.
+3. “Start playing” creates an `EmulatorSessionPayload` (`core`, display name, `File`, optional `biosFile`) and mounts `EmulatorSession` (portal).
+4. The player iframe loads `/emulator-frame.html`. On `load`, the parent posts one message, origin-checked on both sides:
+
+   ```ts
+   // parent → frame
+   { source: 'aggems-parent', type: 'boot', core, gameName, file, biosFile }
+
+   // frame → parent
+   { source: 'aggems-frame', type: 'status', state: 'loading' | 'running' | 'error', message?, detail? }
+   { source: 'aggems-frame', type: 'activity' }
+   ```
+
+5. The bridge (`public/emulator-frame.html`) creates blob URLs from the `File` objects inside its own document, sets `EJS_player`, `EJS_core`, `EJS_gameUrl`, `EJS_gameName`, `EJS_pathtodata`, `EJS_startOnLoaded`, `EJS_ready` and `EJS_onGameStart`, then injects `https://cdn.emulatorjs.org/stable/data/loader.js` with `crossorigin="anonymous"`. `EJS_threads` is set for `psp`.
+6. `EJS_ready` hides the frame’s own boot card and reports “Starting the game…”. `EJS_onGameStart` reports `running` and lifts the glass veil. A 2.5 s fallback after `EJS_ready` covers cores that start without firing the callback. A 50 s watchdog and a loader `onerror` handler produce a legible error state with a way back to the library.
+7. EmulatorJS owns keyboard/gamepad input inside its iframe. Our top bar offers End session, game name, a Running/Loading pulse, `v11.0.0` and fullscreen. Ending returns to the library with focus restored to the first console card, search/filters intact. The fixed version rail is hidden while a game is active (`html[data-emulator-session="true"]`).
+
+### Isolation headers (important for PSP)
+
+PSP uses a threaded WebAssembly core. SharedArrayBuffer needs **both the top-level document and the iframe** to be cross-origin isolated: `Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Embedder-Policy: require-corp` on the page response, and COEP on the iframe. `vercel.json` therefore applies COOP + COEP to every route, and the iframe carries `allow="…; cross-origin-isolated"`. The bridge checks `SharedArrayBuffer` before downloading the PSP core and fails with a clear message if isolation is missing. The EmulatorJS CDN must serve CORP/CORS headers (it does); if you self-host EmulatorJS, serve its files with `Cross-Origin-Resource-Policy: cross-origin` (or same-origin) so COEP does not block them.
+
+### Self-hosting EmulatorJS cores
+
+Change two things and you are offline-capable for the emulator too:
+
+1. Copy EmulatorJS’s `data/` folder to `public/emulatorjs/data/`.
+2. In `public/emulator-frame.html`, set `EJS_DATA = '/emulatorjs/data/'`.
+
+No other code changes are needed. Keep `loader.js` same-origin; drop `crossorigin="anonymous"` in that case if you prefer. The service worker does not cache EmulatorJS CDN files.
+
+### Adding or changing a console
+
+Edit `src/data/consoles.ts`. Each entry has `id`, `name`, `fullName`, `family`, `core` (EmulatorJS core key), `extensions`, `glyph`, optional `bios`, `experimental`, `note`, and search aliases. The library grid, counts, filters, More Info groups, drop-dialog accept list and core pass-through are all derived from this file. Existing core keys include `nes`, `snes`, `n64`, `gb`, `gba`, `nds`, `vb`, `segaMD`, `segaMS`, `segaGG`, `segaCD`, `sega32x`, `segaSaturn`, `psx`, `psp`, `atari2600`, `atari5200`, `atari7800`, `lynx`, `jaguar`, `3do`, `ngp`, `mame2003`, `dos`, `pce`, `ws`.
+
+### ROMs, BIOS and formats
+
+- Supported formats are declared per console and shown in each card and dialog. `.zip` (and `.7z` for many consoles) is accepted because EmulatorJS can unpack archives that contain a single ROM.
+- Arcade (`mame2003`) and some disc systems need the right ROM set or BIOS; the UI labels these with a `BIOS` badge and optional BIOS picker, but **no ROMs, BIOS files or copyrighted game data are bundled or linked directly**.
+- The Downloads page explains where to find legal ROMs (dumps of owned cartridges, public-domain/homebrew sites, itch.io) and the More Info page keeps the educational, balanced legal tone.
+
+---
+
+## Netplay
+
+`/netplay` is deliberately a **demo/lobby preview**. It shows the planned room card, code format, player slots and the three-step flow, but it does not create a room, open a socket or send any data. The old site popped an “under construction” alert; this page keeps the honesty in the design language.
+
+To make it real, the work is server-side plus a thin bridge addition:
+
+1. Run an EmulatorJS-compatible netplay relay (WebSocket signalling + WebRTC data channels; EmulatorJS documents its netplay server/ICE options in its netplay guide, linked from the page).
+2. Add a server endpoint to create/join short room codes and return relay credentials.
+3. Extend the `boot` message with the room/session data and set the corresponding `EJS_netplay*` globals in `public/emulator-frame.html` before loading `loader.js` (and load EmulatorJS’s netplay addon if your build requires it).
+4. Replace the placeholder room card with a real lobby that uses those endpoints. Both players must load their own copy of the same ROM, exactly as the page describes.
+
+Until then, all netplay UI remains `aria-disabled` or clearly labelled preview.
+
+---
+
+## Privacy, cookies and analytics
+
+`src/components/Privacy.tsx` owns consent:
+
+- `localStorage['aggems.privacy.v1']` is `'accepted'`, `'essential'`, or absent. No cookie is used.
+- The banner waits 1.4 s after load and is a quiet bottom sheet. Closing it with `×` stores **essential only**; it never counts as implied consent.
+- `Global Privacy Control` or `DNT` signals suppress the banner, force essential-only behaviour and disable the analytics option in the preferences dialog.
+- Vercel Web Analytics is injected **only** when the choice is `accepted` (and not when a privacy signal is present) and only in a production build. Withdrawing consent after analytics loaded reloads once to remove the script; otherwise it just updates state.
+- The preferences dialog is reachable from the footer on every page and from the mobile menu. It uses a real focus trap, `role="radiogroup"` with arrow-key selection, `Escape` to close, focus restoration and body scroll lock. The banner returns if the dialog is dismissed without a choice.
+- Vercel Analytics requires enabling Web Analytics in the Vercel project dashboard; the script URL is the public `va.vercel-scripts.com` endpoint. To remove analytics entirely, delete the `allowAnalytics` effect and the dependency.
+
+---
+
+## Status page
+
+`src/hooks/useStatusMonitor.ts` performs **real probes from the visitor’s browser**; nothing is seeded, simulated or back-filled, and no server stores history.
+
+- Three services: Emulator Service (`cdn.emulatorjs.org/.../loader.js`), Vercel Analytics (`va.vercel-scripts.com/v1/script.js`), and Server Response (`/favicon.svg?probe=…` on this origin).
+- Each service gets an 8-probe warm-up burst over the first second, then one probe every 15 s. “Probe all now” adds a fresh sample on demand.
+- A probe times fetch + body read with an 8 s timeout. Failures become `null` samples, which the chart renders as a **real gap** instead of a fake value.
+- `ResponseChart` uses Catmull-Rom→cubic Bézier smoothing, a gradient area fill, quiet dashed reference lines and a softly breathing halo on the newest successful point.
+- The overall hero copy is exactly **“All Systems Operational”** when every latest probe succeeds, “Checking systems…” while the first probes are in flight, and “Degraded performance” when any latest probe failed. The hero’s orbit rings and pulse dot are pure CSS.
+- The same-origin probe keeps credentials (`same-origin`) so it measures the route a visitor actually uses, including authenticated preview deployments. Cross-origin probes use `omit` + CORS.
+- Note: absolute latency includes the visitor’s network, ad blockers can affect the third-party probes, and results are per-visitor by design.
+
+---
+
+## PWA, icons and social assets
+
+- `index.html` includes title/description, canonical, theme colour, Open Graph and Twitter tags, JSON-LD, SVG + PNG favicons, Apple touch icon, manifest (`crossorigin="use-credentials"`), and an inline dark background so first paint is never white. `public/og-image.jpg` is a 1200×630 capture of the Home hero (54 KB).
+- `public/manifest.webmanifest`: standalone display, dark theme colours, 192/512/maskable icons and two shortcuts (Open Emulator, System Status). URLs are relative to the manifest, so the same file works at a domain root and under `/AGgems/`.
+- `public/sw.js` is registered in `main.tsx` **only in production**, at `${BASE_URL}sw.js` with scope `${BASE_URL}`. All cache keys derive from the registration scope. Navigations are network-first with a cached app-shell fallback; content-hashed assets, icons, manifest and the emulator frame are cache-first and stored on first use. Cross-origin requests and `?probe=` status checks are never intercepted. The worker also attaches the isolation headers to its responses so GitHub Pages can run the threaded PSP core; on the first visit `main.tsx` reloads once after the worker claims the page (never on Vercel, where the headers are already present). Bump `CACHE_VERSION` in `public/sw.js` whenever you change `emulator-frame.html` or the worker itself.
+- Icons are generated from the single SVG source: `npm run assets` writes `public/icons/{favicon-32,apple-touch-icon,icon-192,icon-512,maskable-512}.png`. The gem sits inside the 80% safe zone, so the same full-bleed artwork works as a maskable icon.
+- `robots.txt` and `sitemap.xml` cover all public routes.
+
+---
+
+## Deployment
+
+The app is fully static; there is no API, database or server runtime. It is built for GitHub Pages first and can also run on Vercel from the same code.
+
+### GitHub Pages (current host)
+
+**Live URL:** https://aguyzero-max.github.io/AGgems/  
+**Repository:** https://github.com/aguyzero-max/AGgems (public, default branch `main`)
+
+1. Repository **Settings → Pages → Build and deployment** uses **Source: GitHub Actions**. `.github/workflows/deploy.yml` runs on every push to `main` (and from **Run workflow** in the Actions tab) with the official `configure-pages`, `upload-pages-artifact` and `deploy-pages` actions. Permissions are `contents: read`, `pages: write`, `id-token: write`; the `github-pages` environment is created by the deployment.
+2. The workflow installs with `npm ci`, builds with `VITE_BASE=/${{ github.event.repository.name }}/` (so the base is `/AGgems/`; a renamed repository works without code changes), copies `dist/index.html` to `dist/404.html`, adds `dist/.nojekyll`, uploads the artifact and deploys it.
+3. Project sites live under a subfolder, so the code reads Vite’s `BASE_URL` everywhere it matters: React Router’s `basename`, the favicon/status probe, the service worker registration and scope, the player iframe `src`, and the manifest’s relative `start_url`, `scope`, icons and shortcuts. `public/sw.js` builds every cache key from its registration scope, so the same worker works at `/` and at `/AGgems/`.
+4. The service worker is production-only. After the first visit it stores the app shell and hashed assets; navigations stay network-first, with the cached shell as the offline fallback.
+5. Canonical, Open Graph, Twitter, JSON-LD, `robots.txt` and `sitemap.xml` URLs point at `https://aguyzero-max.github.io/AGgems/`. If you rename the repository or add a custom domain, update those plus the live URL above.
+6. GitHub Pages cannot send custom response headers, so `public/sw.js` adds `COOP: same-origin`, `COEP: require-corp` and `CORP: same-origin` to every same-origin response it serves. On the first production visit the worker claims the page and `main.tsx` reloads once (guarded by `sessionStorage`, and skipped when `window.crossOriginIsolated` is already true as on Vercel). After that reload the top-level page and the player iframe are cross-origin isolated on GitHub Pages too, so `SharedArrayBuffer` and the PSP core work without a custom server. If a browser never becomes isolated, the reload is not repeated and the bridge shows its clear “PSP needs threads” message.
+
+### Vercel (optional, enables threaded PSP)
+
+1. Import the same repository into Vercel. Framework preset **Vite**; build command `npm run build`; output directory `dist`. Do not set `VITE_BASE` here: Vercel serves from the domain root, so leave it unset. `vercel.json` declares the build values and headers.
+2. `vercel.json` provides:
+   - SPA fallback to `/index.html` for app routes, excluding static files, assets, icons, `sw.js`, `robots.txt`, `sitemap.xml`, `og-image.jpg`, `manifest.webmanifest` and `emulator-frame.html`.
+   - `COOP: same-origin` + `COEP: require-corp` on every route (needed for cross-origin isolation and the PSP core).
+   - `Cache-Control: public, max-age=31536000, immutable` for hashed `/assets/*`, one-week caching for icons, `must-revalidate` for `sw.js` and `emulator-frame.html`.
+   - `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`.
+3. Enable Vercel Web Analytics in the project dashboard if you want the optional analytics script to record anything. GitHub Pages has no `/_vercel/insights` endpoint, so on Pages the opt-in script may load but Vercel will not collect page views; the Status page only checks that the script is deliverable. No other environment variables are needed.
+4. Post-deploy smoke check on either host: load the home page, deep-link `/emulator` and `/more-info`, confirm `manifest.webmanifest` and `og-image.jpg` return 200, then launch a homebrew ROM on `/emulator` and end the session. On Vercel, also check the COOP/COEP headers on `/` and `/emulator-frame.html`.
+
+---
+
+## Accessibility and resilience
+
+- Semantic landmarks, skip link (`Skip to content` → `#main-content`), visible focus rings, `aria-current` on active nav items, `aria-live` for status/result text and player state, labelled icon buttons, and reduced-motion support at both the Motion and CSS levels.
+- Dialogs (ROM drop, privacy preferences) use the shared `useModalFocus` hook: initial focus on the heading, Tab wrap inside the dialog, Escape and backdrop click to close, focus returned to the trigger, and body scroll lock.
+- On `/emulator`, pressing `/` anywhere outside an input focuses the search field. Filter chips expose `aria-pressed`. The console list and accordions are real buttons, so Enter/Space work.
+- Touch targets are at least 40 px, mobile layouts are single-column, the header collapses to a menu below 900 px, ambient effects degrade on touch and narrow screens, and short landscape phones get a compact hero.
+- There is no light theme; `color-scheme: dark` and dark `theme-color` are declared, with dark-only being an explicit design decision.
+
+---
+
+## Design rationale
+
+- **Restraint over spectacle.** The strongest effects (gem, primary action, status rings) get the glow, refraction and chroma. Body text and secondary cards stay quiet so the product feels premium instead of noisy.
+- **Green-black, not black-black.** Backgrounds are near-black with real emerald undertone (`#050a08` → `#0a1612`); glass panels are tinted green rather than neutral grey so every surface belongs to the same material.
+- **Glass that costs almost nothing.** Cursor refraction is two radial gradients driven by two CSS variables; grain is one tiny data URI; the ambient field is CSS gradients and a handful of elements. No WebGL/WebAudio/canvas is needed on the main page, which keeps mid-range laptops and phones smooth and the JS payload small.
+- **Continuous, never cut.** The persistent header, fixed ambient field, decoupled route stage and gem bridge mean that moving between pages feels like one surface rearranging. A short blur/lift exit is paired with a spring entrance; the next page mounts only when the old one has left, so there is no layout fight or flash.
+- **Springs for touch, tweens for exits.** Anything the visitor pushes, hovers or drags uses spring physics. Anything leaving uses a fast tween so it never adds bounce or latency.
+- **Honest features.** Netplay is a designed preview, not a fake room. Status numbers are real probes, including gaps on failure. Privacy is opt-in analytics with essential-only as the default close action. The emulator tells the truth about loading, errors and PSP requirements.
+- **Local-first by construction.** ROM files never touch a network boundary in our code: parent → `postMessage` → blob URL inside the iframe. That is also why zero uploads is a factual claim on the Emulator page.
+- **Continuity with the old site.** Name, gem motif, dark green palette, version line, tagline, page set, console focus, AGuyProductions personality and the EmulatorJS engine all remain; the version is bumped to 11.0.0 and the library lists 26 systems, with Atari 5200, TurboGrafx-16 and WonderSwan Color added to the systems the old site offered.
+
+---
+
+## Known limits
+
+- No game ROMs, BIOS files, save-state cloud or accounts are included. Saves live inside EmulatorJS’s in-browser storage for the current session/browser.
+- Netplay is a preview only (see above).
+- EmulatorJS cores load from the public CDN by default; first launch needs a connection. Self-host them for offline use.
+- PSP requires a recent desktop browser with cross-origin isolation; Safari/iOS and some embedded browsers may not provide threaded WASM.
+- The service worker caches the shell after the first production visit; if you change `emulator-frame.html`, bump `CACHE_VERSION` so returning visitors get the new bridge.
+- Status latency is measured from the visitor’s browser, not from a global monitoring network; use a dedicated uptime monitor for server-side SLOs.
+- Vercel Analytics only records data when the site is served with Vercel’s `/_vercel/insights` endpoint, enabled in the Vercel dashboard, and after a visitor opts in. On GitHub Pages there is no such endpoint.
+- The first production visit on GitHub Pages reloads once after the service worker takes control so the page can become cross-origin isolated (needed for PSP). Later visits and the Vercel deployment do not reload. On browsers without threaded WebAssembly support the PSP core is unavailable and the iframe shows a clear message.
+
+---
+
+Built for **AGuyProductions** · Powered by [EmulatorJS](https://emulatorjs.org/) · Hosted on [GitHub Pages](https://aguyzero-max.github.io/AGgems/) · [Source on GitHub](https://github.com/aguyzero-max/AGgems)
+
+Released under **CC0 1.0 Universal** (see [LICENSE](LICENSE)).

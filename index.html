@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>AGgems X — The console emulator in your browser</title>
+    <meta
+      name="description"
+      content="Play Nintendo, Sega, PlayStation, PSP, MS-DOS and more in your browser. AGgems X is a fast, private, multi-console emulator powered by EmulatorJS. Your ROMs stay on your device."
+    />
+    <meta name="theme-color" content="#050a08" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="application-name" content="AGgems X" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="AGgems X" />
+    <meta name="format-detection" content="telephone=no" />
+
+    <link rel="canonical" href="https://aguyzero-max.github.io/AGgems/" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="AGgems X" />
+    <meta property="og:title" content="AGgems X — The console emulator in your browser" />
+    <meta property="og:description" content="26 classic systems, one glassy screen. Pick a console, drop in a ROM, and play. No installs. No uploads." />
+    <meta property="og:url" content="https://aguyzero-max.github.io/AGgems/" />
+    <meta property="og:image" content="https://aguyzero-max.github.io/AGgems/og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="AGgems X — a faceted emerald gem on a deep green-black glass background." />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="AGgems X — The console emulator in your browser" />
+    <meta name="twitter:description" content="26 classic systems, one glassy screen. Pick a console, drop in a ROM, and play. No installs. No uploads." />
+    <meta name="twitter:image" content="https://aguyzero-max.github.io/AGgems/og-image.jpg" />
+    <meta name="twitter:image:alt" content="AGgems X — a faceted emerald gem on a deep green-black glass background." />
+
+    <!-- Icons & PWA -->
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+
+    <!-- Paint the dark base before CSS arrives, so there is never a white flash. -->
+    <style>
+      html { background: #050a08; color-scheme: dark; }
+      body { margin: 0; background: #050a08; }
+    </style>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "AGgems X",
+        "url": "https://aguyzero-max.github.io/AGgems/",
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Any modern browser",
+        "description": "A browser-based multi-console emulator powered by EmulatorJS. ROM files stay on your device.",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "author": { "@type": "Person", "name": "AGuyProductions" }
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <div id="root"></div>
+    <noscript>
+      <div style="padding: 32px; color: #eef8f3; font-family: system-ui, sans-serif">
+        AGgems X needs JavaScript to run. Please enable it, then reload this page.
+      </div>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

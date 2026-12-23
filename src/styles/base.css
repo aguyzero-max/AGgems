@@ -1,0 +1,946 @@
+/* ════════════════════════════════════════════════════════════════════════════
+   BASE — tokens, typography, the glass material, buttons, badges
+   ════════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* Surface */
+  --bg-0: #050a08;
+  --bg-1: #08120e;
+  --bg-2: #0b1a14;
+
+  /* Ink */
+  --ink: #f1faf5;
+  --ink-2: #c3d7cd;
+  --ink-3: #8ea69a;
+  --ink-4: #667c71;
+
+  /* Emerald light */
+  --emerald: #4af0b4;
+  --emerald-2: #92ffd9;
+  --emerald-deep: #0c8b65;
+  --cyan: #83e7ff;
+  --warm: #f1c879;
+
+  /* Lines */
+  --line: rgba(182, 255, 224, 0.1);
+  --line-strong: rgba(190, 255, 227, 0.18);
+
+  /* Liquid Glass fills. Kept fairly opaque so text never fights the background. */
+  --glass-fill: linear-gradient(
+    148deg,
+    rgba(25, 50, 41, 0.66) 0%,
+    rgba(11, 26, 21, 0.5) 48%,
+    rgba(7, 17, 14, 0.6) 100%
+  );
+  --glass-fill-strong: linear-gradient(
+    148deg,
+    rgba(27, 56, 45, 0.86) 0%,
+    rgba(10, 24, 19, 0.82) 52%,
+    rgba(6, 15, 12, 0.9) 100%
+  );
+  --glass-edge: rgba(190, 255, 229, 0.15);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.085),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.34),
+    0 24px 64px -28px rgba(0, 0, 0, 0.8),
+    0 0 0 1px rgba(0, 0, 0, 0.24);
+
+  /* Shape */
+  --radius-xl: 32px;
+  --radius-lg: 24px;
+  --radius-md: 18px;
+  --radius-sm: 13px;
+
+  /* Type */
+  --font-body: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Outfit Variable", "Outfit", "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-swift: cubic-bezier(0.2, 0.9, 0.25, 1.08);
+
+  /* Layers (see chrome.css for how they are used) */
+  --z-header: 60;
+  --z-rail: 58;
+  --z-gem: 55;
+  --z-banner: 80;
+  --z-modal: 84;
+  --z-dialog: 82;
+  --z-session: 90;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg-0);
+  color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  overflow-x: hidden;
+  background: var(--bg-0);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 450;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+::selection {
+  background: rgba(74, 240, 180, 0.3);
+  color: #ffffff;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+input {
+  font: inherit;
+}
+
+svg {
+  flex: none;
+}
+
+code {
+  padding: 1px 6px;
+  border: 1px solid rgba(74, 240, 180, 0.13);
+  border-radius: 6px;
+  background: rgba(74, 240, 180, 0.075);
+  color: var(--emerald-2);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 0.86em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--emerald-2);
+  outline-offset: 3px;
+}
+
+/* Remove the focused outline from programmatically focused landmarks. */
+.route-main:focus,
+.rom-dialog:focus,
+.privacy-modal:focus,
+.rom-dialog h2:focus,
+.privacy-modal__title:focus {
+  outline: none;
+}
+
+.sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 200;
+  padding: 11px 18px;
+  border: 1px solid rgba(214, 255, 238, 0.4);
+  border-radius: 999px;
+  background: #0e2a20;
+  color: #f2fff9;
+  font-size: 0.86rem;
+  font-weight: 650;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  transform: translateY(-160%);
+  transition: transform 0.25s var(--ease-out);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+/* ── Page frame ──────────────────────────────────────────────────────────── */
+
+.app {
+  position: relative;
+  min-height: 100vh;
+  isolation: isolate;
+}
+
+.route-main {
+  position: relative;
+  min-height: 100vh;
+}
+
+.page {
+  position: relative;
+  width: 100%;
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 128px 28px 88px;
+}
+
+.page--wide {
+  max-width: 1200px;
+}
+
+.page--narrow {
+  max-width: 780px;
+  padding-top: 148px;
+}
+
+.text-glow {
+  background: linear-gradient(102deg, #f2fff9 0%, #a6ffe1 32%, #48e7b0 68%, #b8ffe3 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 26px rgba(70, 235, 170, 0.17));
+}
+
+.text-quiet {
+  color: var(--ink-3);
+}
+
+/* ── Typography blocks ───────────────────────────────────────────────────── */
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 16px;
+  color: var(--ink-3);
+  font-size: 0.71rem;
+  font-weight: 700;
+  letter-spacing: 0.17em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.eyebrow__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--emerald);
+  box-shadow: 0 0 10px rgba(74, 240, 180, 0.85);
+}
+
+.eyebrow--warm .eyebrow__dot {
+  background: #ffc875;
+  box-shadow: 0 0 10px rgba(255, 192, 110, 0.7);
+}
+
+.page-header {
+  max-width: 900px;
+  margin-bottom: 46px;
+}
+
+.page-header--center {
+  margin-right: auto;
+  margin-left: auto;
+  text-align: center;
+}
+
+.page-header--center .eyebrow {
+  justify-content: center;
+}
+
+.page-title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(2.7rem, 5.4vw, 4.9rem);
+  font-weight: 500;
+  letter-spacing: -0.055em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+
+.lead {
+  max-width: 670px;
+  margin: 22px 0 0;
+  color: var(--ink-2);
+  font-size: clamp(1rem, 1.3vw, 1.08rem);
+  font-weight: 450;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.page-header--center .lead {
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.section-head {
+  max-width: 740px;
+  margin: 76px 0 26px;
+}
+
+.section-title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 3.4vw, 3.05rem);
+  font-weight: 500;
+  letter-spacing: -0.047em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+.section-title--sm {
+  font-size: clamp(1.6rem, 2.7vw, 2.3rem);
+}
+
+.section-lead {
+  max-width: 640px;
+  margin: 14px 0 0;
+  color: var(--ink-2);
+  font-size: 0.97rem;
+  line-height: 1.62;
+}
+
+.fine-print {
+  margin: 14px 0 0;
+  color: var(--ink-4);
+  font-size: 0.74rem;
+  line-height: 1.5;
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   LIQUID GLASS MATERIAL
+   ────────────────────────────────────────────────────────────────────────────
+   A glass surface has four physical layers:
+
+   1. Fill      — a translucent diagonal gradient (.glass background) over the
+                  page's ambient light, blurred by backdrop-filter.
+   2. Glare     — ::before, a radial highlight placed at the pointer (--mx/--my)
+                  plus a slightly offset cool tint that reads as chromatic
+                  separation. No blur filter is used; it is all gradients.
+   3. Specular  — ::after, a masked 1px gradient rim: bright top-left, dark
+                  middle, faint emerald bounce bottom-right, like a bevelled edge.
+   4. Shadow    — outer drop shadow + 1px inner top highlight + inner bottom
+                  shade in --glass-shadow (makes the pane feel thick).
+
+   Only real panels use backdrop-filter. The glare and rim are GPU-composited
+   gradients, so pointer movement stays smooth even with many cards on screen.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+.glass {
+  position: relative;
+  border: 1px solid var(--glass-edge);
+  background: var(--glass-fill);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  backdrop-filter: blur(22px) saturate(145%);
+}
+
+.glass--strong {
+  background: var(--glass-fill-strong);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  backdrop-filter: blur(28px) saturate(150%);
+}
+
+.glass--refract {
+  --mx: 50%;
+  --my: 0%;
+  isolation: isolate;
+}
+
+/* Glare layer. mix-blend-mode: screen makes the highlight add light rather
+   than paint grey over dark content. The +16px / +10px offset secondary tint
+   is the small prismatic fringe. */
+.glass--refract::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      460px circle at calc(var(--mx) + 16px) calc(var(--my) + 10px),
+      rgba(118, 224, 255, 0.07),
+      transparent 38%
+    ),
+    radial-gradient(390px circle at var(--mx) var(--my), rgba(198, 255, 232, 0.16), transparent 46%),
+    radial-gradient(210px circle at var(--mx) var(--my), rgba(255, 255, 255, 0.09), transparent 72%);
+  mix-blend-mode: screen;
+  opacity: 0.92;
+  transition: opacity 0.35s var(--ease-out);
+}
+
+/* Specular rim layer, masked to a 1px border. */
+.glass--refract::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    138deg,
+    rgba(255, 255, 255, 0.46) 0%,
+    rgba(255, 255, 255, 0.07) 24%,
+    rgba(255, 255, 255, 0) 52%,
+    rgba(102, 255, 201, 0.28) 82%,
+    rgba(214, 255, 238, 0.38) 100%
+  );
+  opacity: 0.72;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+/* Keep real content above the glare layer. Component rules that need an
+   absolutely positioned direct child (decorative art, badges) come later and
+   override `position` while keeping their own z-index. */
+.glass--refract > * {
+  position: relative;
+  z-index: 1;
+}
+
+.glass--refract:hover::before,
+.glass--refract:focus-within::before {
+  opacity: 1;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass {
+    background: linear-gradient(148deg, rgba(18, 40, 32, 0.96), rgba(9, 22, 17, 0.96));
+  }
+  .glass--strong {
+    background: linear-gradient(148deg, rgba(20, 44, 35, 0.98), rgba(8, 20, 15, 0.98));
+  }
+}
+
+/* ── Buttons ─────────────────────────────────────────────────────────────── */
+
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 0.93rem;
+  font-weight: 650;
+  letter-spacing: -0.006em;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    transform 0.28s var(--ease-swift),
+    border-color 0.25s ease,
+    background 0.25s ease,
+    color 0.25s ease,
+    box-shadow 0.25s ease,
+    filter 0.25s ease;
+}
+
+.btn--compact {
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 15px;
+  font-size: 0.84rem;
+}
+
+.btn--primary {
+  border-color: rgba(232, 255, 246, 0.6);
+  background: linear-gradient(180deg, #c4ffe7 0%, #6bf4c3 36%, #2bd79d 100%);
+  color: #032017;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -2px 5px rgba(4, 92, 63, 0.24),
+    0 12px 28px -12px rgba(50, 238, 170, 0.7);
+}
+
+.btn--primary:hover {
+  filter: brightness(1.045) saturate(1.03);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 0 -2px 5px rgba(4, 92, 63, 0.2),
+    0 16px 34px -12px rgba(50, 238, 170, 0.8);
+}
+
+.btn--ghost {
+  border-color: rgba(184, 255, 223, 0.17);
+  background: linear-gradient(160deg, rgba(128, 188, 163, 0.12), rgba(15, 36, 29, 0.34));
+  color: var(--ink);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 8px 20px -14px rgba(0, 0, 0, 0.8);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.btn--ghost:hover {
+  border-color: rgba(170, 255, 218, 0.36);
+  background: linear-gradient(160deg, rgba(128, 208, 173, 0.18), rgba(15, 40, 31, 0.44));
+  transform: translateY(-1px);
+}
+
+.btn:disabled,
+.btn[aria-disabled="true"],
+.btn--disabled {
+  opacity: 0.46;
+  cursor: not-allowed;
+  filter: saturate(0.55);
+  box-shadow: none;
+  transform: none;
+}
+
+.btn--disabled {
+  pointer-events: none;
+}
+
+.btn:focus-visible,
+.icon-btn:focus-visible {
+  outline-offset: 3px;
+}
+
+.icon-btn {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid rgba(184, 255, 223, 0.13);
+  border-radius: 50%;
+  background: rgba(184, 255, 223, 0.065);
+  color: var(--ink-2);
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s var(--ease-swift);
+}
+
+.icon-btn:hover {
+  border-color: rgba(184, 255, 223, 0.28);
+  background: rgba(184, 255, 223, 0.13);
+  color: var(--ink);
+}
+
+.icon-btn:active {
+  transform: scale(0.93);
+}
+
+.icon-btn--tiny {
+  width: 26px;
+  height: 26px;
+}
+
+/* ── Pills, chips, badges ────────────────────────────────────────────────── */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid rgba(190, 255, 227, 0.13);
+  border-radius: 999px;
+  background: rgba(190, 255, 227, 0.065);
+  color: var(--ink-2);
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.pill--quiet {
+  padding: 3px 9px;
+  background: rgba(190, 255, 227, 0.045);
+  color: var(--ink-3);
+  font-size: 0.69rem;
+  font-weight: 600;
+}
+
+.pill--live {
+  border-color: rgba(74, 240, 180, 0.26);
+  background: rgba(74, 240, 180, 0.105);
+  color: var(--emerald-2);
+}
+
+.ext-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border: 1px solid rgba(190, 255, 227, 0.11);
+  border-radius: 7px;
+  background: rgba(7, 19, 15, 0.44);
+  color: var(--ink-3);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 0.69rem;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.ext-chip--tiny {
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 0.64rem;
+}
+
+.ext-chip--more {
+  color: var(--ink-4);
+}
+
+.ext-chip--zip {
+  border-style: dashed;
+}
+
+.mini-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border: 1px solid rgba(241, 200, 121, 0.26);
+  border-radius: 999px;
+  background: rgba(241, 200, 121, 0.09);
+  color: #f4d596;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.mini-badge--quiet {
+  border-color: rgba(190, 255, 227, 0.14);
+  background: rgba(190, 255, 227, 0.055);
+  color: var(--ink-3);
+}
+
+.pulse-dot {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--emerald);
+  box-shadow: 0 0 10px rgba(74, 240, 180, 0.75);
+  animation: pulse-dot 2.4s ease-out infinite;
+}
+
+.pulse-dot--idle {
+  background: var(--warm);
+  box-shadow: 0 0 10px rgba(240, 200, 121, 0.6);
+  animation: none;
+}
+
+@keyframes pulse-dot {
+  0% {
+    box-shadow:
+      0 0 0 0 rgba(74, 240, 180, 0.5),
+      0 0 10px rgba(74, 240, 180, 0.7);
+  }
+  70% {
+    box-shadow:
+      0 0 0 7px rgba(74, 240, 180, 0),
+      0 0 10px rgba(74, 240, 180, 0.7);
+  }
+  100% {
+    box-shadow:
+      0 0 0 0 rgba(74, 240, 180, 0),
+      0 0 10px rgba(74, 240, 180, 0.72);
+  }
+}
+
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--emerald-2);
+  font-size: 0.88rem;
+  font-weight: 600;
+  transition:
+    color 0.2s ease,
+    gap 0.25s var(--ease-out);
+}
+
+.text-link:hover {
+  gap: 10px;
+  color: #ffffff;
+}
+
+.text-link--inline {
+  display: inline;
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.code-chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 9px;
+  border: 1px solid rgba(74, 240, 180, 0.22);
+  border-radius: 8px;
+  background: rgba(74, 240, 180, 0.09);
+  color: var(--emerald-2);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 0.84em;
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   GEM + X MARK
+   ════════════════════════════════════════════════════════════════════════════ */
+
+.gem {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  vertical-align: middle;
+  line-height: 0;
+}
+
+.gem__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transition: filter 0.5s var(--ease-out);
+}
+
+/* A slanted bar of light, clipped to the gem outline. It rests off-screen for
+   most of the cycle, sweeps across over ~3s, then waits again. */
+.gem__sheen {
+  animation: gem-sheen 7.5s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+  opacity: 0.92;
+}
+
+.gem__sheen--late {
+  animation-delay: 0.16s;
+  opacity: 0.5;
+}
+
+@keyframes gem-sheen {
+  0%,
+  58% {
+    transform: translateX(-26px);
+  }
+  100% {
+    transform: translateX(338px);
+  }
+}
+
+.gem__caustic {
+  transform-box: view-box;
+  transform-origin: 117px 142px;
+  animation: gem-caustic 9s ease-in-out infinite alternate;
+}
+
+@keyframes gem-caustic {
+  from {
+    opacity: 0.62;
+    transform: translate(-11px, -9px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translate(12px, 9px) scale(1.12);
+  }
+}
+
+.gem__star {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gem-twinkle 4.8s ease-in-out infinite;
+}
+
+@keyframes gem-twinkle {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: scale(0.5) rotate(0deg);
+  }
+  44% {
+    opacity: 1;
+    transform: scale(1) rotate(28deg);
+  }
+  62% {
+    opacity: 0.7;
+    transform: scale(0.8) rotate(44deg);
+  }
+}
+
+.xmark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  line-height: 0;
+}
+
+.xmark > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Brand lockup (header, emulator top bar, footer) */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  line-height: 1;
+}
+
+.brand__word {
+  padding-right: 1px;
+  font-family: var(--font-display);
+  font-size: 1.26rem;
+  font-weight: 600;
+  letter-spacing: -0.048em;
+  line-height: 1;
+}
+
+.brand__x {
+  margin-top: -6px;
+  margin-left: -2px;
+  filter: drop-shadow(0 0 6px rgba(74, 240, 180, 0.5));
+}
+
+.brand:hover .gem__sheen,
+.brand:focus-visible .gem__sheen,
+.gem.is-lit .gem__sheen {
+  animation-duration: 2.6s;
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   PAGE FOOTER (in-flow) + modal base
+   ════════════════════════════════════════════════════════════════════════════ */
+
+.page-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 24px;
+  margin-top: 68px;
+  padding-top: 26px;
+  border-top: 1px solid rgba(190, 255, 227, 0.09);
+  color: var(--ink-3);
+  font-size: 0.8rem;
+}
+
+.page-footer__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.page-footer__note {
+  flex: 1 1 240px;
+  margin: 0;
+  color: var(--ink-4);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.page-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin-left: auto;
+}
+
+.page-footer__links a {
+  transition: color 0.2s ease;
+}
+
+.page-footer__links a:hover {
+  color: var(--ink);
+}
+
+.page-footer__privacy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font-size: 0.8rem;
+  transition: color 0.2s ease;
+}
+
+.page-footer__privacy:hover {
+  color: var(--emerald-2);
+}
+
+.cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 38px;
+}
+
+.cta-row--center {
+  justify-content: center;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dialog);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: rgba(2, 7, 5, 0.68);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+  backdrop-filter: blur(10px) saturate(120%);
+}
+
+/* Small shared "panel" text styles */
+.glass-inset {
+  border: 1px solid rgba(190, 255, 227, 0.1);
+  border-radius: var(--radius-md);
+  background: rgba(4, 13, 10, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}

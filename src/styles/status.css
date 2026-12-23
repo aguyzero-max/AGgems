@@ -1,0 +1,573 @@
+/* ════════════════════════════════════════════════════════════════════════════
+   STATUS — overall hero, live service cards, liquid charts
+   ════════════════════════════════════════════════════════════════════════════ */
+
+.status-page .page-header {
+  margin-bottom: 36px;
+}
+
+/* ── Overall status hero ─────────────────────────────────────────────────── */
+
+.status-hero {
+  --status-color: var(--emerald);
+  --status-soft: rgba(74, 240, 180, 0.22);
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 26px 30px;
+  padding: 30px 32px;
+  overflow: hidden;
+  border-radius: 32px;
+  transition: border-color 0.4s ease;
+}
+
+.status-hero--checking {
+  --status-color: #93c8ff;
+  --status-soft: rgba(143, 199, 255, 0.22);
+}
+
+.status-hero--operational {
+  --status-color: #62f3c0;
+  --status-soft: rgba(74, 240, 180, 0.24);
+}
+
+.status-hero--degraded {
+  --status-color: #ffc172;
+  --status-soft: rgba(255, 193, 114, 0.22);
+}
+
+.status-hero__aurora {
+  position: absolute;
+  top: -190px;
+  left: -90px;
+  z-index: 0 !important;
+  width: 500px;
+  height: 500px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--status-soft), transparent 72%);
+  pointer-events: none;
+  transition: background 0.5s ease;
+}
+
+.status-orbit {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 122px;
+  height: 122px;
+}
+
+.status-orbit__ring {
+  position: absolute;
+  border: 1px solid color-mix(in srgb, var(--status-color) 46%, transparent);
+  border-radius: 50%;
+  animation: status-ping 3.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+
+.status-orbit__ring--1 {
+  width: 70px;
+  height: 70px;
+}
+
+.status-orbit__ring--2 {
+  width: 94px;
+  height: 94px;
+  animation-delay: 0.55s;
+}
+
+.status-orbit__ring--3 {
+  width: 122px;
+  height: 122px;
+  animation-delay: 1.1s;
+}
+
+@keyframes status-ping {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.72);
+  }
+  70% {
+    opacity: 0.12;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.16);
+  }
+}
+
+.status-orbit__core {
+  position: relative;
+  z-index: 1;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 36% 28%,
+    #ffffff 0%,
+    var(--status-color) 36%,
+    color-mix(in srgb, var(--status-color) 52%, #041c13) 100%
+  );
+  box-shadow:
+    0 0 26px 4px var(--status-soft),
+    0 0 70px 16px var(--status-soft),
+    inset 0 -8px 14px rgba(0, 20, 12, 0.36);
+  animation: status-breathe 3s ease-in-out infinite;
+  transition: background 0.5s ease;
+}
+
+@keyframes status-breathe {
+  0%,
+  100% {
+    transform: scale(0.95);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+.status-hero__copy {
+  min-width: 0;
+}
+
+.status-hero__copy .eyebrow {
+  margin-bottom: 10px;
+}
+
+.status-hero__copy h2 {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 3.05rem);
+  font-weight: 500;
+  letter-spacing: -0.048em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+.status-hero__copy p:last-child {
+  max-width: 540px;
+  margin: 11px 0 0;
+  color: var(--ink-2);
+  font-size: 0.94rem;
+  line-height: 1.62;
+}
+
+.status-hero__meta {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 15px;
+  align-self: stretch;
+  min-width: 206px;
+  padding-left: 26px;
+  border-left: 1px solid rgba(190, 255, 227, 0.09);
+}
+
+.status-hero__meta-row {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+}
+
+.status-hero__meta-row > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.status-hero__meta-row span {
+  color: var(--ink-4);
+  font-size: 0.67rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.status-hero__meta-row strong {
+  color: var(--ink);
+  font-size: 0.83rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.status-hero__probe {
+  width: 100%;
+}
+
+/* ── Section head + cards ────────────────────────────────────────────────── */
+
+.status-section-head {
+  margin: 46px 4px 20px;
+}
+
+.status-section-head .eyebrow {
+  margin-bottom: 10px;
+}
+
+.status-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+
+.status-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 21px 21px 18px;
+  overflow: hidden;
+  border-radius: 26px;
+  transition:
+    border-color 0.3s var(--ease-out),
+    box-shadow 0.35s var(--ease-out);
+}
+
+.status-card:hover {
+  border-color: rgba(190, 255, 227, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+    0 28px 60px -30px rgba(0, 0, 0, 0.9),
+    0 0 38px -20px var(--accent);
+}
+
+.status-card__head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 13px;
+}
+
+.status-card__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(190, 255, 227, 0.15);
+  border-color: color-mix(in srgb, var(--accent) 26%, transparent);
+  border-radius: 14px;
+  background: rgba(190, 255, 227, 0.06);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.status-card__title {
+  flex: 1;
+  min-width: 0;
+}
+
+.status-card__title h3 {
+  overflow: hidden;
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 550;
+  letter-spacing: -0.024em;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-card__title p {
+  margin: 2px 0 0;
+  color: var(--ink-4);
+  font-size: 0.66rem;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.status-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid rgba(190, 255, 227, 0.12);
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: 0.67rem;
+  font-weight: 650;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.status-pill__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.status-pill--operational {
+  border-color: rgba(74, 240, 180, 0.24);
+  background: rgba(74, 240, 180, 0.09);
+  color: var(--emerald-2);
+}
+
+.status-pill--operational .status-pill__dot {
+  animation: status-dot 2s ease-in-out infinite;
+}
+
+.status-pill--checking {
+  border-color: rgba(143, 199, 255, 0.24);
+  background: rgba(143, 199, 255, 0.08);
+  color: #abd4ff;
+}
+
+.status-pill--checking .status-pill__dot {
+  animation: status-dot 0.9s ease-in-out infinite;
+}
+
+.status-pill--degraded {
+  border-color: rgba(255, 193, 114, 0.26);
+  background: rgba(255, 193, 114, 0.09);
+  color: #ffd39a;
+}
+
+@keyframes status-dot {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.status-card__desc {
+  min-height: 3.1em;
+  margin: 0 0 16px;
+  color: var(--ink-3);
+  font-size: 0.81rem;
+  line-height: 1.55;
+}
+
+.status-card__metric {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+
+.status-card__metric-label {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--ink-4);
+  font-size: 0.66rem;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.status-card__latency {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 2.55rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+}
+
+.status-card__latency small {
+  color: var(--ink-3);
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.status-card__latency-empty {
+  color: var(--ink-4);
+}
+
+.status-card__mini {
+  text-align: right;
+}
+
+.status-card__mini span {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--ink-4);
+  font-size: 0.64rem;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.status-card__mini strong {
+  color: var(--ink-2);
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+  letter-spacing: -0.025em;
+  line-height: 1;
+}
+
+/* ── Liquid chart ────────────────────────────────────────────────────────── */
+
+.chart {
+  position: relative;
+  margin: 2px -4px 11px;
+  padding-bottom: 2px;
+}
+
+.chart__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.chart__halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: chart-halo 2.4s ease-out infinite;
+}
+
+@keyframes chart-halo {
+  0% {
+    opacity: 0.42;
+    transform: scale(0.5);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+.chart__axis {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 7px;
+  color: var(--ink-4);
+  font-size: 0.61rem;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.chart__waiting {
+  position: absolute;
+  inset: 0 0 16px;
+  display: grid;
+  place-items: center;
+  color: var(--ink-3);
+  font-size: 0.78rem;
+}
+
+.status-card__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: auto 0 0;
+  padding-top: 12px;
+  border-top: 1px solid rgba(190, 255, 227, 0.08);
+}
+
+.status-card__meta > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.status-card__meta dt {
+  flex: none;
+  color: var(--ink-4);
+  font-size: 0.662rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  line-height: 1.45;
+  text-transform: uppercase;
+}
+
+.status-card__meta dd {
+  overflow: hidden;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.77rem;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── "How checks work" strip ─────────────────────────────────────────────── */
+
+.status-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 26px;
+  margin-top: 12px;
+  padding: 22px 26px;
+  border-radius: 24px;
+}
+
+.status-foot > div {
+  max-width: 730px;
+}
+
+.status-foot strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.04rem;
+  font-weight: 550;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+
+.status-foot p {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 0.82rem;
+  line-height: 1.62;
+}
+
+.status-foot__badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid rgba(74, 240, 180, 0.17);
+  border-radius: 999px;
+  background: rgba(74, 240, 180, 0.06);
+  color: var(--emerald-2);
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}

@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="noindex" />
+    <title>AGgems emulator</title>
+    <style>
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        background: #020604;
+        overscroll-behavior: none;
+      }
+      #game {
+        width: 100vw;
+        height: 100vh;
+        background: #020604;
+      }
+      #boot {
+        position: fixed;
+        inset: 0;
+        z-index: 4;
+        display: grid;
+        place-items: center;
+        gap: 14px;
+        align-content: center;
+        background:
+          radial-gradient(720px 460px at 50% 42%, rgba(31, 200, 140, 0.14), transparent 68%),
+          #050a08;
+        color: #dff5eb;
+        font: 500 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        letter-spacing: 0.01em;
+        transition: opacity 0.45s ease;
+      }
+      #boot.is-hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .boot-ring {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        border: 1.5px solid rgba(130, 255, 210, 0.18);
+        border-top-color: #62f3c0;
+        animation: boot-spin 1.1s linear infinite;
+      }
+      @keyframes boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-ring {
+          animation-duration: 3s;
+        }
+        #boot {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- The invisible loading card is replaced by EmulatorJS's own UI. -->
+    <div id="boot" aria-hidden="true">
+      <div class="boot-ring"></div>
+      <span>Starting EmulatorJS…</span>
+    </div>
+    <div id="game"></div>
+
+    <script>
+      /**
+       * AGgems × EmulatorJS bridge (runs inside the iframe).
+       *
+       * Security / privacy:
+       *  • Accepts boot messages only from the same origin and only from the
+       *    parent window.
+       *  • ROM and BIOS files arrive as File objects and become blob: URLs that
+       *    exist only in this document. Nothing is fetched from or sent to a
+       *    game server.
+       *
+       * If you self-host EmulatorJS, change EJS_PATHTODATA and loader.js below
+       * to '/emulatorjs/data/' and copy the data folder into public/.
+       */
+      (function () {
+        'use strict';
+
+        var PARENT_SOURCE = 'aggems-parent';
+        var FRAME_SOURCE = 'aggems-frame';
+        var EJS_DATA = 'https://cdn.emulatorjs.org/stable/data/';
+        var bootEl = document.getElementById('boot');
+        var started = false;
+        var ready = false;
+        var running = false;
+        var runningFallback = null;
+        var lastActivity = 0;
+
+        function post(message) {
+          message.source = FRAME_SOURCE;
+          window.parent.postMessage(message, window.location.origin);
+        }
+
+        function sendStatus(state, message, detail) {
+          post({ type: 'status', state: state, message: message, detail: detail });
+        }
+
+        function hideBoot() {
+          if (bootEl) bootEl.classList.add('is-hidden');
+        }
+
+        // Only report "running" once the game itself has started. EJS_ready can
+        // fire while the core is still downloading, and showing "Running" over
+        // a download screen would be a lie. A short fallback covers cores that
+        // start without emitting the game-start callback.
+        function markRunning() {
+          if (running) return;
+          running = true;
+          if (runningFallback) {
+            window.clearTimeout(runningFallback);
+            runningFallback = null;
+          }
+          hideBoot();
+          sendStatus('running');
+        }
+
+        function fail(message, detail) {
+          console.error('[AGgems emulator]', message, detail || '');
+          sendStatus('error', message, detail);
+          hideBoot();
+        }
+
+        // Tell the parent we are alive before a ROM arrives, so its veil can
+        // show a useful line while the dialog closes.
+        sendStatus('loading', 'Preparing the emulator core.');
+
+        // Forward pointer activity to the parent so its glass control bar wakes
+        // up when the cursor moves inside the emulator iframe. Throttled to one
+        // message every 800 ms; the payload is tiny.
+        window.addEventListener(
+          'pointermove',
+          function () {
+            var now = Date.now();
+            if (now - lastActivity < 800) return;
+            lastActivity = now;
+            post({ type: 'activity' });
+          },
+          { passive: true },
+        );
+        window.addEventListener(
+          'keydown',
+          function () {
+            post({ type: 'activity' });
+          },
+          { passive: true },
+        );
+
+        function boot(data) {
+          if (started) return;
+          started = true;
+
+          if (!data || !data.core || !data.file) {
+            fail('The emulator did not receive a ROM file.');
+            return;
+          }
+
+          // PSP (ppsspp) is the one core that requires threads. Without
+          // SharedArrayBuffer there is no point downloading 40+ MB of core.
+          if (data.core === 'psp' && typeof window.SharedArrayBuffer !== 'function') {
+            fail(
+              'PSP needs threads, which this browser or host did not enable. Use the deployed site over HTTPS in a recent desktop browser.',
+              'SharedArrayBuffer is unavailable in this frame',
+            );
+            return;
+          }
+
+          var romUrl;
+          var biosUrl = null;
+          try {
+            romUrl = URL.createObjectURL(data.file);
+            if (data.biosFile) biosUrl = URL.createObjectURL(data.biosFile);
+          } catch (error) {
+            fail('The browser could not read that ROM file.', String(error));
+            return;
+          }
+
+          window.EJS_player = '#game';
+          window.EJS_core = data.core;
+          window.EJS_gameUrl = romUrl;
+          window.EJS_gameName = data.gameName || 'AGgems game';
+          window.EJS_pathtodata = EJS_DATA;
+          window.EJS_startOnLoaded = true;
+          window.EJS_backgroundColor = '#050a08';
+          if (biosUrl) window.EJS_biosUrl = biosUrl;
+          if (data.core === 'psp') window.EJS_threads = true;
+
+          window.EJS_ready = function () {
+            ready = true;
+            hideBoot();
+            sendStatus('loading', 'Starting the game…');
+            if (!running) {
+              runningFallback = window.setTimeout(markRunning, 2500);
+            }
+          };
+          // "start" fires when the game itself begins.
+          window.EJS_onGameStart = markRunning;
+
+          sendStatus('loading', 'Loading the ' + data.core + ' core from EmulatorJS.');
+
+          // If the CDN script loads but the core stalls forever, give the
+          // visitor a way out instead of an endless spinner.
+          window.setTimeout(function () {
+            if (!ready && !window.EJS_emulator) {
+              fail(
+                'The EmulatorJS core did not answer in time. Check your connection, then try again.',
+                'Core boot timed out after 50 seconds',
+              );
+            }
+          }, 50000);
+
+          var script = document.createElement('script');
+          script.src = EJS_DATA + 'loader.js';
+          script.async = true;
+          script.crossOrigin = 'anonymous';
+          script.onerror = function () {
+            fail(
+              'EmulatorJS could not be downloaded. Check your connection, then try again.',
+              'loader.js failed to load from the EmulatorJS CDN',
+            );
+          };
+          document.body.appendChild(script);
+        }
+
+        window.addEventListener('message', function (event) {
+          if (event.source !== window.parent) return;
+          if (event.origin !== window.location.origin) return;
+          var data = event.data;
+          if (data && data.source === PARENT_SOURCE && data.type === 'boot') {
+            boot(data);
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>
