@@ -2,9 +2,11 @@ name: Bootstrap AGgems import
 
 # Temporary workflow for the first import only. It downloads the verified
 # source archive, unpacks the project, generates the PNG icons, commits
-# everything to main, then builds and deploys GitHub Pages. The job removes
-# this file in that same commit; from then on .github/workflows/deploy.yml
-# handles every push to main.
+# everything to main, then builds and deploys GitHub Pages.
+#
+# The commit deliberately does NOT add or remove anything under
+# .github/workflows: GITHUB_TOKEN cannot push workflow changes. deploy.yml is
+# added separately with the connected GitHub app after this run succeeds.
 on:
   push:
     branches: [main]
@@ -51,7 +53,9 @@ jobs:
       - name: Unpack project files
         run: |
           tar -xzf /tmp/aggems-src.tar.gz -C .
-          rm -f .github/workflows/bootstrap.yml
+          # deploy.yml comes from the archive but is added through the GitHub
+          # app after this run; GITHUB_TOKEN cannot modify workflow files.
+          rm -f .github/workflows/deploy.yml
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -70,8 +74,13 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
+          if ! git diff --cached --quiet -- .github/workflows; then
+            echo "Refusing to commit workflow changes with GITHUB_TOKEN:"
+            git diff --cached -- .github/workflows
+            exit 1
+          fi
           git commit -m "Import AGgems X v11.0.0 project"
-          git push
+          git push origin HEAD:main
 
       - name: Build site for GitHub Pages
         run: npm run build
