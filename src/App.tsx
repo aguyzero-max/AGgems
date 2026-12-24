@@ -52,7 +52,6 @@ function AppShell() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 'none';
     try {
       if (window.sessionStorage.getItem(INTRO_SEEN_KEY) === '1') return 'none';
-      window.sessionStorage.setItem(INTRO_SEEN_KEY, '1');
     } catch {
       // If session storage is blocked, the opening still plays normally.
     }
@@ -64,7 +63,18 @@ function AppShell() {
   const revealIntro = useCallback(() => {
     setIntro((current) => (current === 'waiting' ? 'revealing' : current));
   }, []);
-  const finishIntro = useCallback(() => setIntro('none'), []);
+  // Mark the opening as seen only when it finishes or is skipped. The first
+  // visit on GitHub Pages reloads once after the service worker claims the page
+  // (to enable COOP/COEP); writing the flag at mount would make that reload
+  // swallow the opening. Waiting until here lets it replay after the reload.
+  const finishIntro = useCallback(() => {
+    try {
+      window.sessionStorage.setItem(INTRO_SEEN_KEY, '1');
+    } catch {
+      // Storage can be blocked in private windows; closing still works.
+    }
+    setIntro('none');
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
