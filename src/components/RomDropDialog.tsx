@@ -8,6 +8,7 @@ import {
   type FormEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
   Cpu,
@@ -16,6 +17,7 @@ import {
   RefreshCw,
   ShieldCheck,
   TriangleAlert,
+  Upload,
   UploadCloud,
   X,
 } from 'lucide-react';
@@ -23,6 +25,14 @@ import { ConsoleGlyph } from './ConsoleGlyph';
 import { useModalFocus } from '../hooks/useModalFocus';
 import { exitTween, springSoft } from '../lib/motion';
 import { extensionOf, FAMILY_MAP, formatBytes, type GameConsole } from '../data/consoles';
+import { biosTargetFor, BIOS_REGION_LABEL, type BiosRegionId } from '../data/bios';
+import {
+  activeEntryFor,
+  addBiosEntry,
+  biosFileForEntry,
+  setActiveBios,
+  useBiosLibrary,
+} from '../lib/biosStore';
 import { stripExtension, type EmulatorSessionPayload } from '../lib/emulator';
 
 interface RomDropDialogProps {
@@ -52,9 +62,15 @@ export function RomDropDialog({ gameConsole, onClose, onStart }: RomDropDialogPr
   const startBtnRef = useRef<HTMLButtonElement>(null);
 
   const [romFile, setRomFile] = useState<File | null>(null);
-  const [biosFile, setBiosFile] = useState<File | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const biosTarget = biosTargetFor(gameConsole.id);
+  const [biosRegion, setBiosRegion] = useState<BiosRegionId>(biosTarget?.regions[0]?.id ?? 'usa');
+  const [biosError, setBiosError] = useState<string | null>(null);
+  const biosLibrary = useBiosLibrary();
+  const consoleBiosEntries = biosLibrary.entries.filter((entry) => entry.consoleId === gameConsole.id);
+  const activeBios = activeEntryFor(biosLibrary.entries, biosLibrary.active, gameConsole.id);
+  const biosMessage = biosError ?? biosLibrary.error;
 
   useModalFocus(true, onClose, dialogRef, headingRef);
 
@@ -102,8 +118,21 @@ export function RomDropDialog({ gameConsole, onClose, onStart }: RomDropDialogPr
       core: gameConsole.core,
       gameName: stripExtension(romFile.name) || gameConsole.name,
       file: romFile,
-      biosFile,
+      biosFile: activeBios ? biosFileForEntry(activeBios) : null,
+      biosLabel: activeBios ? `${BIOS_REGION_LABEL[activeBios.region]} BIOS` : null,
+      biosEntryId: activeBios?.id ?? null,
     });
+  };
+
+  const handleBiosFile = async (file: File) => {
+    if (!biosTarget) return;
+    setBiosError(null);
+    try {
+      const entry = await addBiosEntry(gameConsole.id, biosRegion, file);
+      setActiveBios(gameConsole.id, entry.id);
+    } catch (cause) {
+      setBiosError(cause instanceof Error ? cause.message : 'Could not save that BIOS file.');
+    }
   };
 
   const acceptAttr = Array.from(new Set([...gameConsole.extensions, 'zip', '7z']))
@@ -262,43 +291,93 @@ export function RomDropDialog({ gameConsole, onClose, onStart }: RomDropDialogPr
             <div className="rom-bios">
               <div className="rom-bios__copy">
                 <span className="rom-bios__title">
-                  BIOS file <span className="pill pill--quiet">Optional</span>
+                  BIOS file{' '}
+                  <span className={`pill ${activeBios ? 'pill--live' : 'pill--quiet'}`}>
+                    {activeBios ? `${BIOS_REGION_LABEL[activeBios.region]} active` : 'Optional'}
+                  </span>
                 </span>
-                <p>Some {gameConsole.name} games need a BIOS. Add one here if you have it.</p>
+                <p>
+                  {biosTarget
+                    ? `Pick a region and add a BIOS. You can store several regions and switch which one loads. Files stay on this device.`
+                    : `Some ${gameConsole.name} games need a BIOS. Add one here if you have it.`}
+                </p>
               </div>
-              <input
-                ref={biosInputRef}
-                className="sr-only"
-                type="file"
-                tabIndex={-1}
-                accept=".bin,.rom,.bio,.zip"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) setBiosFile(file);
-                  event.target.value = '';
-                }}
-              />
-              {biosFile ? (
-                <span className="rom-bios__file">
-                  <span title={biosFile.name}>{biosFile.name}</span>
+
+              {biosTarget && (
+                <div className="rom-bios__add">
+                  <label className="sr-only" htmlFor="rom-bios-region">
+                    BIOS region
+                  </label>
+                  <select
+                    id="rom-bios-region"
+                    className="bios-select"
+                    value={biosRegion}
+                    onChange={(event) => setBiosRegion(event.target.value as BiosRegionId)}
+                  >
+                    {biosTarget.regions.map((region) => (
+                      <option key={region.id} value={region.id}>
+                        {region.label}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    ref={biosInputRef}
+                    className="sr-only"
+                    type="file"
+                    tabIndex={-1}
+                    accept=".bin,.rom,.bio,.img,.dat"
+                    aria-label={`Add ${biosRegion} BIOS file`}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = '';
+                      if (file) void handleBiosFile(file);
+                    }}
+                  />
                   <button
                     type="button"
-                    className="icon-btn icon-btn--tiny"
-                    aria-label="Remove BIOS file"
-                    onClick={() => setBiosFile(null)}
+                    className="btn btn--ghost btn--compact"
+                    onClick={() => biosInputRef.current?.click()}
                   >
-                    <X size={13} aria-hidden="true" />
+                    <Upload size={14} aria-hidden="true" />
+                    Add BIOS
                   </button>
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--compact"
-                  onClick={() => biosInputRef.current?.click()}
-                >
-                  Add BIOS
-                </button>
+                </div>
               )}
+
+              {consoleBiosEntries.length > 0 && (
+                <div className="rom-bios__active">
+                  <label className="sr-only" htmlFor="rom-bios-active">
+                    BIOS file to load
+                  </label>
+                  <select
+                    id="rom-bios-active"
+                    className="bios-select"
+                    value={activeBios?.id ?? ''}
+                    onChange={(event) => {
+                      setBiosError(null);
+                      setActiveBios(gameConsole.id, event.target.value || null);
+                    }}
+                  >
+                    <option value="">No BIOS selected</option>
+                    {consoleBiosEntries.map((entry) => (
+                      <option key={entry.id} value={entry.id}>
+                        {BIOS_REGION_LABEL[entry.region]} · {entry.filename}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {biosMessage && (
+                <p className="bios-error rom-bios__error" role="alert">
+                  <TriangleAlert size={14} aria-hidden="true" />
+                  <span>{biosMessage}</span>
+                </p>
+              )}
+
+              <Link to="/settings#bios" className="rom-bios__manage">
+                Manage BIOS library
+              </Link>
             </div>
           )}
 

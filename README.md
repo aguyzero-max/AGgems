@@ -2,7 +2,7 @@
 
 **Version 11.0.0 — Made by AGuyProductions**
 
-A complete rebuild of the original AGgems site as a production-ready, single-page, multi-console emulator, hosted on GitHub Pages at **[aguyzero-max.github.io/AGgems](https://aguyzero-max.github.io/AGgems/)** from the public repository **[aguyzero-max/AGgems](https://github.com/aguyzero-max/AGgems)**. The green gem identity stays; the material, motion and architecture are new. Built with **Vite 8 + React 19 + TypeScript + Motion (motion/react) + Tailwind CSS v4 utilities + hand-written CSS layers**, with **EmulatorJS** embedded in an isolated same-origin iframe. Menu sounds come from **UI SFX (`uisfx`)** and a short console-style opening uses the supplied startup clip.
+A complete rebuild of the original AGgems site as a production-ready, single-page, multi-console emulator, hosted on GitHub Pages at **[aguyzero-max.github.io/AGgems](https://aguyzero-max.github.io/AGgems/)** from the public repository **[aguyzero-max/AGgems](https://github.com/aguyzero-max/AGgems)**. The green gem identity stays; the material, motion and architecture are new. Built with **Vite 8 + React 19 + TypeScript + Motion (motion/react) + Tailwind CSS v4 utilities + hand-written CSS layers**, with **EmulatorJS** embedded in an isolated same-origin iframe. Menu sounds come from **UI SFX (`uisfx`)** and a short console-style opening uses the supplied startup clip. A Settings page lets each visitor recolor the site, reshape the gem, control the opening, store region BIOS files, and customize an AGgems touch controller that replaces EmulatorJS's mobile buttons.
 
 > Your ROMs never leave your device. Files are read in the browser, passed to the player iframe as `File` objects, and turned into blob URLs inside that frame only.
 
@@ -37,6 +37,7 @@ No `.env` file is required. Optional: `VITE_ENABLE_ANALYTICS=true` lets a dev bu
 | ------------- | ----------- | --------------------------------------------------------------------- |
 | `/`           | Home        | Gem hero, wordmark, tagline, seven-action glass grid, ambient field; startup opening on first load |
 | `/emulator`   | Emulator    | Immersive header-less library, search, family filters, player overlay |
+| `/settings`   | Settings    | Site color, gem shape, opening toggle + preview, shared touch-control options, BIOS library |
 | `/more-info`  | More Info   | ROM education, legal tone, Nintendo/Sega/Atari/Other accordions        |
 | `/downloads`  | Download ROMs | Legal sources and a homebrew-first guide                             |
 | `/netplay`    | Netplay Demo | Honest preview of the room UI; nothing connects or sends data yet     |
@@ -59,7 +60,7 @@ vite.config.ts                 Base path, React + Tailwind plugins, isolation he
 scripts/generate-assets.mjs    Sharp-based icon generation from favicon.svg
 LICENSE                        CC0 1.0 Universal
 public/
-  emulator-frame.html          EmulatorJS iframe bridge (boot protocol, status, activity)
+  emulator-frame.html          EmulatorJS iframe bridge (boot, BIOS hot swap, input, status, activity)
   audio/startup.{mp3,ogg}      3.25 s opening clip cut from the supplied startup SFX
   favicon.svg                  Full-bleed app icon
   icons/                       32, 180, 192, 512, maskable
@@ -74,10 +75,14 @@ src/
   data/
     version.ts                 VERSION = '11.0.0' source of truth
     consoles.ts                26 systems, families, cores, extensions, search
+    bios.ts                    BIOS consoles, region catalogue and canonical file names
+    gamepadLayouts.ts          Per-console touch controller layouts and RetroPad inputs
     changelog.ts               Release history rendered by the Changelog page
   lib/
     motion.ts                  Spring/tween tokens + shared variants
     emulator.ts                Parent/frame message constants + payload types
+    settings.ts                Shared settings store, themes, gem shapes, touch options
+    biosStore.ts               IndexedDB BIOS library + active region map + hooks
     sound.ts                   Lazy UI SFX player, organic pack, sound preference
   hooks/
     useGlassPointer.ts         One delegated pointer listener → --mx/--my on [data-glass]
@@ -85,8 +90,11 @@ src/
     useStatusMonitor.ts        Real timed probes for the Status page
   components/
     GemMark.tsx, XMark.tsx     Faceted emerald gem and the glass-cut X
-    StartupIntro.tsx           Console-style opening, start gate, gem hand-off
+    StartupIntro.tsx           Console-style opening, start gate, gem hand-off, preview mode
     Sound.tsx                  Sound provider, delegated press/hover cues, toggle
+    GamepadOverlay.tsx         AGgems touch controller: glass buttons, D-pad, C-pad, stick
+    ControlCustomizer.tsx      Shared touch-control options + live preview (Settings and in-game)
+    BiosManager.tsx            Region-categorized BIOS library + in-emulator hot-swap list
     AmbientBackground.tsx      Fixed orbs, light rays, shard field, noise
     Header.tsx                 Floating glass nav + mobile menu (morphs out on /emulator)
     VersionRail.tsx            Fixed “Version 11.0.0 — Made by AGuyProductions”
@@ -94,12 +102,12 @@ src/
     PageShell.tsx              Page/PageHeader stagger containers
     ConsoleGlyph.tsx           Line-art console hardware icons
     CategoryArt.tsx            Holographic hardware silhouettes for More Info
-    RomDropDialog.tsx          Portal dialog: pick/drop ROM (+ optional BIOS)
-    EmulatorSession.tsx        Portal immersive player, glass chrome, loading/error veil
+    RomDropDialog.tsx          Portal dialog: pick/drop ROM (+ library BIOS selector per region)
+    EmulatorSession.tsx        Portal immersive player, auto-hiding chrome, Controls drawer, BIOS hot swap
     ResponseChart.tsx          Hand-drawn-feeling cubic-bezier response-time chart
     InlineFooter.tsx           Per-page footer + Privacy choices link
-  pages/                       Home, Emulator, MoreInfo, Downloads, Netplay, Status,
-                               About, Changelog, NotFound
+  pages/                       Home, Emulator, Settings, MoreInfo, Downloads, Netplay,
+                               Status, About, Changelog, NotFound
   styles/
     base.css                   Tokens, reset extras, glass material, buttons, gems, modal base
     chrome.css                 Ambient bg, header, menu, version rail, route gem, privacy
@@ -108,6 +116,7 @@ src/
     emulator.css               Library, console cards, drop dialog, player, chart
     pages.css                  More Info, Downloads, Netplay, About, Changelog, 404
     status.css                 Status hero, orbits, service cards
+    settings.css               Theme overrides, Settings page, touch controller, BIOS UI, drawer
     responsive.css             Breakpoints, touch degradation, short screens, reduced motion
 ```
 
@@ -128,7 +137,7 @@ Route chunks are lazy-loaded (`React.lazy` + `Suspense`), so the home page ships
 
 ### Gem, X and ambient field
 
-- `GemMark` is an SVG with ten hand-tuned facets, a table gradient, rim stroke and optional sparkle. Light sweeps across it through CSS (`filter: hue-rotate` drift + a moving specular sheen in `base.css`), so it catches light without JavaScript.
+- `GemMark` is an SVG gem with four silhouettes (Classic, Diamond, Crystal, Prism), each built from hand-tuned facets, a shared gradient set, rim stroke and optional sparkle. Light sweeps across it through CSS (moving specular sheen and a drifting caustic in `base.css`), so it catches light without JavaScript.
 - `XMark` is a custom glass-cut X, not a font glyph; in the hero it sits beside the wordmark, in the header it is 14px.
 - `AmbientBackground` is fixed behind everything: three blurred green orbs, two slow corner light rays, drifting square glass shards (with slight mouse parallax via CSS variables set in App), and grain. It fades out on `/emulator` and during games.
 - Sound is opt-in-feeling but on by default: the toggle lives in the header and mobile menu, the browser decides whether the opening may autoplay, and reduced-motion visitors skip the opening.
@@ -142,7 +151,7 @@ Core library: **Motion 15 (`motion/react`)**. Shared tokens are in `src/lib/moti
 - **Page choreography**: `PageShell` is a stagger container; children opt in with `variants={fadeUp}`. Shared nav active pills use `layoutId="nav-active"`, filter chips use `layoutId="family-chip-active"` and the console grid uses `AnimatePresence mode="popLayout"` with `forwardRef` cards so filtering animates positions smoothly.
 - **Header morph**: `Header` is outside the route stage and stays mounted. On `/emulator` it exits upward; the emulator page supplies its own compact brand bar and “Home” button. The player renders through a `createPortal` to `document.body`; this is required because the route transition leaves a `filter` on `<main>`, and a filtered ancestor becomes the containing block for `position: fixed` descendants. Without the portal, the dialog and player would be positioned against the full document height instead of the viewport. `RomDropDialog` uses the same portal.
 - **Interactive springs**: cards and buttons use `whileHover` / `whileTap` spring states; the compile-time `MotionConfig reducedMotion="user"` in `App.tsx` plus CSS media queries both honour the OS setting.
-- **Command bar** (`EmulatorSession`): the player chrome wakes on pointer movement, forwards activity from inside the iframe (throttled to one `postMessage` per 800 ms), and dims to a quiet state after 3.4 s of idle while a game is running.
+- **Command bar** (`EmulatorSession`): while a game is running, the player chrome hides completely after about 3.2 s of idle. An invisible hot zone along the top edge (and Tab for keyboard users) brings it back; pointer activity inside the game iframe is ignored while the bar is hidden. The bar also holds a Controls button that opens the glass Controls & BIOS drawer.
 - **Status indicators**: breathing dot/pulse animations are CSS keyframes; the orbit rings around the overall status are slow CSS rotations.
 
 ---
@@ -163,7 +172,8 @@ The supplied `startup.wav` (6.79 s, 44.1 kHz stereo float) was trimmed to the fi
 
 ### Sequence and autoplay
 
-- The opening plays **once per tab session** on a full load of Home only (`sessionStorage['aggems.intro.seen.v1']`). It is skipped on deep links such as `/emulator`, after in-app navigation, and whenever `prefers-reduced-motion: reduce` is set. The flag is written only when the opening finishes or is skipped, so the one-time GitHub Pages service-worker reload for cross-origin isolation cannot swallow a first-time visitor's opening.
+- By default the opening plays **once per tab session** on a full load of Home only (`sessionStorage['aggems.intro.seen.v1']`). Turning on **Play the opening every time Home loads** in Settings (`introEveryStartup`) makes it play on every fresh Home load, including reloads. It is always skipped on deep links such as `/emulator`, after in-app navigation, and whenever `prefers-reduced-motion: reduce` is set. The flag is written only when the opening finishes or is skipped, so the one-time GitHub Pages service-worker reload for cross-origin isolation cannot swallow a first-time visitor's opening.
+- Settings also has a **Preview intro** button. It plays the opening as an overlay above Settings, with sound if enabled, and returns to Settings when it finishes or is skipped. Previewing never writes the seen flag.
 - Browsers block audible autoplay before a user gesture. On mount the clip tries to play; if the browser allows it, the sequence starts by itself. If it is blocked (the usual first-visit case), the same scene waits at a console-style **“Press any button to start”** gate. Clicking anywhere, or pressing any key except Tab and modifier shortcuts, starts the clip and animation together. A visible `Skip intro` button and `Escape` skip it. The gate is also why sound is reliably audible on the first visit.
 - Timeline after start: 0–1.9 s ribbons sweep in, the Xbox-style light tunnel and rings expand, and the emerald crystal forms; 1.3–2.5 s the wordmark resolves; at 2.5 s the curtain clears while the crystal flies to the Home hero gem. The overlay is gone at about 3.4 s. The clip ends at 3.25 s, inside the dissolve, so there is no pause between opening and page.
 - During `is-revealing`, Home and the header mount underneath the fading curtain. The real `.hero__gem` is hidden by CSS while a clone tracks its live rectangle every animation frame and lands in the same spot; the hand-over commits when the overlay unmounts, so there is no blank frame, double gem, or layout jump. Home is imported in the main bundle (not lazy) so no loading fallback can appear during the reveal.
@@ -178,22 +188,26 @@ The supplied `startup.wav` (6.79 s, 44.1 kHz stereo float) was trimmed to the fi
 ### Runtime flow
 
 1. Visitor picks a console in `/emulator` (search by name/alias/extension, or filter by family). The selected console opens `RomDropDialog` (portal) with a drag-and-drop zone and hidden file input.
-2. The dialog checks the extension against the console’s accepted list; mismatches show a non-blocking warning. Systems that need a BIOS show an optional BIOS picker. The file is never uploaded and no `fetch` is made.
-3. “Start playing” creates an `EmulatorSessionPayload` (`core`, display name, `File`, optional `biosFile`) and mounts `EmulatorSession` (portal).
+2. The dialog checks the extension against the console’s accepted list; mismatches show a non-blocking warning. Systems that need a BIOS show the local BIOS library for that console: choose a region, add a file, and pick which stored file this session loads. Files are never uploaded and no `fetch` is made.
+3. “Start playing” creates an `EmulatorSessionPayload` (`core`, display name, `File`, `biosFile`, `biosLabel`, `biosEntryId`) and mounts `EmulatorSession` (portal).
 4. The player iframe loads `/emulator-frame.html`. On `load`, the parent posts one message, origin-checked on both sides:
 
    ```ts
    // parent → frame
-   { source: 'aggems-parent', type: 'boot', core, gameName, file, biosFile }
+   { source: 'aggems-parent', type: 'boot', core, gameName, file, biosFile, biosLabel, loadState }
+   { source: 'aggems-parent', type: 'input', index, value }       // touch controller input
+   { source: 'aggems-parent', type: 'export-state' }              // before a BIOS hot swap
 
    // frame → parent
    { source: 'aggems-frame', type: 'status', state: 'loading' | 'running' | 'error', message?, detail? }
    { source: 'aggems-frame', type: 'activity' }
+   { source: 'aggems-frame', type: 'state', supported, data }     // save-state snapshot, or null
    ```
 
-5. The bridge (`public/emulator-frame.html`) creates blob URLs from the `File` objects inside its own document, sets `EJS_player`, `EJS_core`, `EJS_gameUrl`, `EJS_gameName`, `EJS_pathtodata`, `EJS_startOnLoaded`, `EJS_ready` and `EJS_onGameStart`, then injects `https://cdn.emulatorjs.org/stable/data/loader.js` with `crossorigin="anonymous"`. `EJS_threads` is set for `psp`.
-6. `EJS_ready` hides the frame’s own boot card and reports “Starting the game…”. `EJS_onGameStart` reports `running` and lifts the glass veil. A 2.5 s fallback after `EJS_ready` covers cores that start without firing the callback. A 50 s watchdog and a loader `onerror` handler produce a legible error state with a way back to the library.
-7. EmulatorJS owns keyboard/gamepad input inside its iframe. Our top bar offers End session, game name, a Running/Loading pulse, `v11.0.0` and fullscreen. Ending returns to the library with focus restored to the first console card, search/filters intact. The fixed version rail is hidden while a game is active (`html[data-emulator-session="true"]`).
+5. The bridge (`public/emulator-frame.html`) creates a blob URL for the ROM inside its own document, sets `EJS_player`, `EJS_core`, `EJS_gameUrl`, `EJS_gameName`, `EJS_pathtodata`, `EJS_startOnLoaded`, `EJS_ready` and `EJS_onGameStart`, then injects `https://cdn.emulatorjs.org/stable/data/loader.js` with `crossorigin="anonymous"`. `EJS_threads` is set for `psp`. The BIOS `File` is handed directly to `EJS_biosUrl`; EmulatorJS reads `File.name`, so AGgems renames each upload to the canonical name the core expects (`bios_CD_U.bin`, `bios_CD_J.bin`, `scph5501.bin`, `saturn_bios.bin`, etc.).
+6. `EJS_ready` hides the frame’s own boot card and reports “Starting the game…”. `EJS_onGameStart` reports `running` and lifts the glass veil; after a BIOS swap it first applies the supplied save state (best effort, with a short safety timeout). A 2.5 s fallback after `EJS_ready` covers cores that start without firing the callback. A 50 s watchdog and a loader `onerror` handler produce a legible error state with a way back to the library.
+7. EmulatorJS owns keyboard/gamepad input inside its iframe. The frame hides EmulatorJS’s built-in virtual gamepad and receives AGgems `input` messages that call `gameManager.simulateInput(0, index, value)`.
+8. The Glass top bar offers End session, game name, BIOS pill, Running/Loading pulse, `v11.0.0`, Controls, and fullscreen. It hides after about 3.2 s of idle while running; reaching the top edge or pressing Tab reveals it. Controls opens a drawer with the shared touch-control customizer and, for systems that use one, the BIOS hot-swap list. Ending returns to the library with focus restored to the first console card, search/filters intact. The fixed version rail is hidden while a game is active (`html[data-emulator-session="true"]`).
 
 ### Isolation headers (important for PSP)
 
@@ -215,7 +229,9 @@ Edit `src/data/consoles.ts`. Each entry has `id`, `name`, `fullName`, `family`, 
 ### ROMs, BIOS and formats
 
 - Supported formats are declared per console and shown in each card and dialog. `.zip` (and `.7z` for many consoles) is accepted because EmulatorJS can unpack archives that contain a single ROM.
-- Arcade (`mame2003`) and some disc systems need the right ROM set or BIOS; the UI labels these with a `BIOS` badge and optional BIOS picker, but **no ROMs, BIOS files or copyrighted game data are bundled or linked directly**.
+- Arcade (`mame2003`) and some disc systems need the right ROM set or BIOS; the UI labels these with a `BIOS` badge, but **no ROMs, BIOS files or copyrighted game data are bundled or linked directly**.
+- **BIOS library:** Sega CD, PlayStation, Saturn, and 3DO files are stored only in this browser’s IndexedDB (`aggems-bios-v1`). The library is categorized by console and region (USA, Japan, Europe, and Other where relevant) and maps each region to the canonical file name the core expects. The active file per console is kept in `localStorage['aggems.bios.v1']`.
+- **Hot swap:** choosing another stored BIOS inside the Controls drawer asks the running frame for a save state (`export-state`), then remounts the iframe with the new canonical BIOS `File` and applies the state once the core is ready. The toast always says the core restarted, and says whether the state was restored. Cores without save states (or a failed/timed-out snapshot) start the game fresh with the new BIOS. Tests for the player flow use a mocked frame; real cores vary in save-state support and disc-loading behavior.
 - The Downloads page explains where to find legal ROMs (dumps of owned cartridges, public-domain/homebrew sites, itch.io) and the More Info page keeps the educational, balanced legal tone.
 
 ---
@@ -307,6 +323,7 @@ The app is fully static; there is no API, database or server runtime. It is buil
 - Dialogs (ROM drop, privacy preferences) use the shared `useModalFocus` hook: initial focus on the heading, Tab wrap inside the dialog, Escape and backdrop click to close, focus returned to the trigger, and body scroll lock.
 - On `/emulator`, pressing `/` anywhere outside an input focuses the search field. Filter chips expose `aria-pressed`. The console list and accordions are real buttons, so Enter/Space work.
 - Touch targets are at least 40 px, mobile layouts are single-column, the header collapses to a menu below 900 px, ambient effects degrade on touch and narrow screens, and short landscape phones get a compact hero.
+- The AGgems touch controller uses real buttons with labels, pointer capture so drags do not stick, the same options in Settings and the in-game drawer, and only the controls each console has (for example NES: D-pad, A/B, Select/Start; N64: stick, D-pad, C buttons, A/B, L/R/Z, Start). MS-DOS shows a keyboard notice instead of buttons. Reduced-motion visitors skip the settings preview float and transitions.
 - There is no light theme; `color-scheme: dark` and dark `theme-color` are declared, with dark-only being an explicit design decision.
 
 ---
@@ -328,7 +345,8 @@ The app is fully static; there is no API, database or server runtime. It is buil
 
 - No game ROMs, BIOS files, save-state cloud or accounts are included. Saves live inside EmulatorJS’s in-browser storage for the current session/browser.
 - Netplay is a preview only (see above).
-- Sound starts only after a click or key press unless the browser allows audible autoplay. The opening appears once per tab session on Home; open a new tab or clear session storage to see it again. Visitors who prefer reduced motion skip it.
+- Sound starts only after a click or key press unless the browser allows audible autoplay. By default the opening appears once per tab session on Home; enable “Play the opening every time Home loads” in Settings to replay it on each fresh Home load, or use the Preview button. Visitors who prefer reduced motion skip the automatic opening.
+- BIOS hot swapping restarts the emulator core. Save states are restored when the core supports them; otherwise the game starts fresh. Real EmulatorJS cores were not launched in the automated browser checks of the controller and hot-swap protocol; those checks used a mocked frame.
 - UI SFX cues are synthesized at runtime, so play them in a real browser to check volume on the target device. The intro clip is trimmed from the supplied `startup.wav`; replace `public/audio/startup.{mp3,ogg}` to change it and bump `CACHE_VERSION` in `public/sw.js`.
 - EmulatorJS cores load from the public CDN by default; first launch needs a connection. Self-host them for offline use.
 - PSP requires a recent desktop browser with cross-origin isolation; Safari/iOS and some embedded browsers may not provide threaded WASM.

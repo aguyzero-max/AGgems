@@ -16,6 +16,7 @@ import {
   LockKeyhole,
   RotateCcw,
   Search,
+  Settings as SettingsIcon,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -203,6 +204,10 @@ export default function Emulator() {
             <LockKeyhole size={13} aria-hidden="true" />
             Local only
           </span>
+          <Link to="/settings" className="btn btn--ghost btn--compact">
+            <SettingsIcon size={15} aria-hidden="true" />
+            Settings
+          </Link>
           <Link to="/" className="btn btn--ghost btn--compact">
             <ArrowLeft size={15} aria-hidden="true" />
             Home

@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { useSettings, type GemShapeId } from '../lib/settings';
 
 interface GemMarkProps {
   /** Rendered width and height in pixels. The SVG is square. */
@@ -8,26 +9,123 @@ interface GemMarkProps {
   title?: string;
   /** Show a single small star glint. Used on the hero gem only. */
   sparkle?: boolean;
+  /** Override the site-wide gem shape (used by the Settings previews). */
+  shape?: GemShapeId;
 }
+
+interface GemGeometry {
+  outline: string;
+  facets: Array<{ d: string; fill: string }>;
+  girdle: string;
+  edges: string[];
+  star: [number, number];
+}
+
+/**
+ * Geometry for each gem shape. All four share the same gradient set, bloom,
+ * clipped sheen and caustic, so changing shape keeps the same material.
+ */
+const GEOMETRY: Record<GemShapeId, GemGeometry> = {
+  classic: {
+    outline: 'M120 22 L182 46 L218 94 L218 97 L120 222 L22 97 L22 94 L58 46 Z',
+    facets: [
+      { d: 'M120 22 L58 46 L78 58 Z', fill: 'topL' },
+      { d: 'M120 22 L78 58 L162 58 Z', fill: 'topM' },
+      { d: 'M120 22 L162 58 L182 46 Z', fill: 'topR' },
+      { d: 'M58 46 L78 58 L56 92 Z', fill: 'crownL' },
+      { d: 'M182 46 L162 58 L184 92 Z', fill: 'crownR' },
+      { d: 'M78 58 L162 58 L184 92 L56 92 Z', fill: 'table' },
+      { d: 'M22 94 L56 92 L120 222 Z', fill: 'pav1' },
+      { d: 'M56 92 L96 92 L120 222 Z', fill: 'pav2' },
+      { d: 'M96 92 L144 92 L120 222 Z', fill: 'pav3' },
+      { d: 'M144 92 L184 92 L120 222 Z', fill: 'pav4' },
+      { d: 'M184 92 L218 94 L120 222 Z', fill: 'pav5' },
+    ],
+    girdle: 'M22 95.5 L56 92.5 L96 92.5 L144 92.5 L184 92.5 L218 95.5',
+    edges: ['M56 92.5 L120 222 L144 92.5', 'M78 58 L120 222 L162 58'],
+    star: [193, 52],
+  },
+  diamond: {
+    outline: 'M70 24 L170 24 L218 94 L120 226 L22 94 Z',
+    facets: [
+      { d: 'M70 24 L100 24 L94 58 L72 58 Z', fill: 'topL' },
+      { d: 'M100 24 L140 24 L146 58 L94 58 Z', fill: 'topM' },
+      { d: 'M140 24 L170 24 L168 58 L146 58 Z', fill: 'topR' },
+      { d: 'M70 24 L72 58 L56 94 L22 94 Z', fill: 'crownL' },
+      { d: 'M170 24 L218 94 L184 94 L168 58 Z', fill: 'crownR' },
+      { d: 'M72 58 L168 58 L184 94 L56 94 Z', fill: 'table' },
+      { d: 'M22 94 L56 94 L120 226 Z', fill: 'pav1' },
+      { d: 'M56 94 L96 94 L120 226 Z', fill: 'pav2' },
+      { d: 'M96 94 L144 94 L120 226 Z', fill: 'pav3' },
+      { d: 'M144 94 L184 94 L120 226 Z', fill: 'pav4' },
+      { d: 'M184 94 L218 94 L120 226 Z', fill: 'pav5' },
+    ],
+    girdle: 'M22 94.5 L56 94.5 L96 94.5 L144 94.5 L184 94.5 L218 94.5',
+    edges: ['M72 58 L120 226 L168 58', 'M56 94 L120 226 L184 94'],
+    star: [197, 48],
+  },
+  crystal: {
+    outline: 'M120 10 L176 46 L204 112 L166 220 L120 232 L74 220 L36 112 L64 46 Z',
+    facets: [
+      { d: 'M120 10 L64 46 L92 64 Z', fill: 'topL' },
+      { d: 'M120 10 L92 64 L148 64 Z', fill: 'topM' },
+      { d: 'M120 10 L176 46 L148 64 Z', fill: 'topR' },
+      { d: 'M64 46 L70 106 L36 112 Z', fill: 'crownL' },
+      { d: 'M176 46 L204 112 L170 106 Z', fill: 'crownR' },
+      { d: 'M92 64 L148 64 L170 106 L70 106 Z', fill: 'table' },
+      { d: 'M36 112 L70 106 L102 228 L74 220 Z', fill: 'pav1' },
+      { d: 'M70 106 L120 106 L120 232 L102 228 Z', fill: 'pav2' },
+      { d: 'M120 106 L170 106 L138 228 L120 232 Z', fill: 'pav3' },
+      { d: 'M170 106 L204 112 L166 220 L138 228 Z', fill: 'pav4' },
+    ],
+    girdle: 'M36 112.5 L70 106.5 L170 106.5 L204 112.5',
+    edges: ['M70 106 L120 232 L170 106', 'M92 64 L120 106 L148 64'],
+    star: [178, 42],
+  },
+  prism: {
+    outline: 'M120 14 L196 58 L196 162 L120 226 L44 162 L44 58 Z',
+    facets: [
+      { d: 'M44 58 L120 14 L120 72 L80 94 Z', fill: 'topL' },
+      { d: 'M120 14 L196 58 L160 94 L120 72 Z', fill: 'topM' },
+      { d: 'M44 162 L44 58 L80 94 L80 140 Z', fill: 'crownL' },
+      { d: 'M196 58 L196 162 L160 140 L160 94 Z', fill: 'crownR' },
+      { d: 'M44 162 L80 140 L120 164 L120 226 Z', fill: 'pav5' },
+      { d: 'M196 162 L120 226 L120 164 L160 140 Z', fill: 'pav4' },
+      { d: 'M120 72 L160 94 L160 140 L120 164 L80 140 L80 94 Z', fill: 'table' },
+    ],
+    girdle: 'M120 72 L160 94 L160 140 L120 164 L80 140 L80 94 Z',
+    edges: ['M80 94 L120 226', 'M160 94 L120 226', 'M80 140 L120 164 L160 140'],
+    star: [198, 56],
+  },
+};
 
 /**
  * The AGgems gem.
  *
- * It is drawn as a real brilliant-cut silhouette with eleven individually
- * graded facets, not a flat icon. Each facet has its own gradient so the gem
- * keeps a readable 3D form even when scaled down to 24px in the header.
+ * Drawn as a faceted brilliant-cut stone with individually graded gradients,
+ * a clipped light sweep, a drifting caustic and a glass rim. Four silhouettes
+ * are available (Classic, Diamond, Crystal, Prism); the chosen shape comes
+ * from the shared settings store unless a `shape` prop overrides it.
  *
- * Motion is handled by CSS (see .gem rules in index.css):
- *  - `.gem__sheen` is a white/emerald gradient bar clipped to the gem outline.
- *    It sweeps across every few seconds, like light catching a real stone.
- *  - `.gem__caustic` is a soft blur inside the pavilion and drifts slowly.
+ * Motion is handled by CSS (see .gem rules in base.css):
+ *  - `.gem__sheen` sweeps across every few seconds.
+ *  - `.gem__caustic` drifts inside the pavilion.
  *  - `.gem__star` twinkles on the large hero mark.
  * All three are disabled for `prefers-reduced-motion`.
  *
  * Gradient ids are namespaced per instance with useId(), because the same page
  * can show several gems at once.
  */
-export function GemMark({ size = 64, className = '', title, sparkle = false }: GemMarkProps) {
+export function GemMark({
+  size = 64,
+  className = '',
+  title,
+  sparkle = false,
+  shape: shapeProp,
+}: GemMarkProps) {
+  const settings = useSettings();
+  const shape = shapeProp ?? settings.gemShape;
+  const geometry = GEOMETRY[shape] ?? GEOMETRY.classic;
   const uid = `gem-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const url = (name: string) => `url(#${uid}-${name})`;
 
@@ -35,6 +133,7 @@ export function GemMark({ size = 64, className = '', title, sparkle = false }: G
     <span
       className={`gem ${className}`}
       style={{ width: size, height: size }}
+      data-shape={shape}
       role={title ? 'img' : undefined}
       aria-label={title}
       aria-hidden={title ? undefined : true}
@@ -128,7 +227,7 @@ export function GemMark({ size = 64, className = '', title, sparkle = false }: G
             <stop offset="1" stopColor="#c8ffe7" stopOpacity="0.2" />
           </linearGradient>
           <clipPath id={`${uid}-clip`}>
-            <path d="M120 22 L182 46 L218 94 L218 97 L120 222 L22 97 L22 94 L58 46 Z" />
+            <path d={geometry.outline} />
           </clipPath>
           <filter id={`${uid}-blur`} x="-50%" y="-50%" width="200%" height="200%">
             <feGaussianBlur stdDeviation="11" />
@@ -139,35 +238,35 @@ export function GemMark({ size = 64, className = '', title, sparkle = false }: G
         </defs>
 
         {/* Soft bloom under the stone */}
-        <ellipse cx="120" cy="208" rx="72" ry="14" fill={url('shadow')} opacity="0.8" />
+        <ellipse cx="120" cy="212" rx="72" ry="14" fill={url('shadow')} opacity="0.8" />
 
         {/* Facets. A single low-opacity stroke keeps edges crisp at every size. */}
         <g stroke="#eafff5" strokeOpacity="0.24" strokeWidth="0.75" strokeLinejoin="round">
-          <path d="M120 22 L58 46 L78 58 Z" fill={url('topL')} />
-          <path d="M120 22 L78 58 L162 58 Z" fill={url('topM')} />
-          <path d="M120 22 L162 58 L182 46 Z" fill={url('topR')} />
-          <path d="M58 46 L78 58 L56 92 Z" fill={url('crownL')} />
-          <path d="M182 46 L162 58 L184 92 Z" fill={url('crownR')} />
-          <path d="M78 58 L162 58 L184 92 L56 92 Z" fill={url('table')} />
-          <path d="M22 94 L56 92 L120 222 Z" fill={url('pav1')} />
-          <path d="M56 92 L96 92 L120 222 Z" fill={url('pav2')} />
-          <path d="M96 92 L144 92 L120 222 Z" fill={url('pav3')} />
-          <path d="M144 92 L184 92 L120 222 Z" fill={url('pav4')} />
-          <path d="M184 92 L218 94 L120 222 Z" fill={url('pav5')} />
+          {geometry.facets.map((facet, index) => (
+            <path key={index} d={facet.d} fill={url(facet.fill)} />
+          ))}
         </g>
 
         {/* Girdle highlight: the thin bright belt where crown meets pavilion */}
         <path
-          d="M22 95.5 L56 92.5 L96 92.5 L144 92.5 L184 92.5 L218 95.5"
+          d={geometry.girdle}
           stroke={url('girdle')}
           strokeWidth="1.5"
           strokeLinecap="round"
+          strokeLinejoin="round"
         />
-        <path d="M56 92.5 L120 222 L144 92.5" stroke="#d8ffef" strokeOpacity="0.16" strokeWidth="0.7" />
-        <path d="M78 58 L120 222 L162 58" stroke="#d8ffef" strokeOpacity="0.1" strokeWidth="0.7" />
+        {geometry.edges.map((edge, index) => (
+          <path
+            key={index}
+            d={edge}
+            stroke="#d8ffef"
+            strokeOpacity={index === 0 ? '0.16' : '0.1'}
+            strokeWidth="0.7"
+          />
+        ))}
 
         {/* Inner light, clipped to the outline */}
-        <g clipPath={url(`clip`)}>
+        <g clipPath={url('clip')}>
           <ellipse
             className="gem__caustic"
             cx="117"
@@ -187,14 +286,14 @@ export function GemMark({ size = 64, className = '', title, sparkle = false }: G
 
         {/* Glass rim */}
         <path
-          d="M120 22 L182 46 L218 94 L218 97 L120 222 L22 97 L22 94 L58 46 Z"
+          d={geometry.outline}
           stroke={url('rim')}
           strokeWidth="1.3"
           strokeLinejoin="round"
         />
 
         {sparkle && (
-          <g transform="translate(193 52)">
+          <g transform={`translate(${geometry.star[0]} ${geometry.star[1]})`}>
             <g className="gem__star">
               <circle r="7" fill="#a8ffe0" opacity="0.45" filter={url('starBlur')} />
               <path d="M0 -9 C0.8 -2.6 2.6 -0.8 9 0 C2.6 0.8 0.8 2.6 0 9 C-0.8 2.6 -2.6 0.8 -9 0 C-2.6 -0.8 -0.8 -2.6 0 -9 Z" fill="#f6fffb" />

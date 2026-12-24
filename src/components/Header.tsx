@@ -11,6 +11,7 @@ import {
   Menu,
   Play,
   Radio,
+  Settings as SettingsIcon,
   ShieldCheck,
   UserRound,
   X,
@@ -38,6 +39,7 @@ const PRIMARY: NavItem[] = [
 const MENU: NavItem[] = [
   { to: '/', label: 'Home', icon: House },
   { to: '/emulator', label: 'Open Emulator', icon: Gamepad2 },
+  { to: '/settings', label: 'Settings', icon: SettingsIcon },
   { to: '/more-info', label: 'More Info', icon: Info },
   { to: '/downloads', label: 'Download ROMs', icon: Download },
   { to: '/netplay', label: 'Netplay Demo', icon: Radio },
@@ -140,6 +142,15 @@ export function Header() {
               </nav>
 
               <div className="site-header__actions">
+                <Link
+                  to="/settings"
+                  className={`icon-btn header-settings${pathname === '/settings' ? ' is-active' : ''}`}
+                  aria-label="Settings"
+                  title="Settings"
+                  aria-current={pathname === '/settings' ? 'page' : undefined}
+                >
+                  <SettingsIcon size={17} aria-hidden="true" />
+                </Link>
                 <SoundToggle />
                 <Link to="/emulator" className="btn btn--primary btn--compact header-cta">
                   <Play size={13} strokeWidth={2.6} fill="currentColor" aria-hidden="true" />

@@ -63,6 +63,12 @@
           transition: none;
         }
       }
+      /* AGgems supplies its own per-console gamepad in the parent page. Hide
+         EmulatorJS's built-in touch pad and its toggle so the two never stack. */
+      .ejs_virtualGamepad_parent,
+      .ejs_virtualGamepad_open {
+        display: none !important;
+      }
     </style>
   </head>
   <body>
@@ -179,10 +185,8 @@
           }
 
           var romUrl;
-          var biosUrl = null;
           try {
             romUrl = URL.createObjectURL(data.file);
-            if (data.biosFile) biosUrl = URL.createObjectURL(data.biosFile);
           } catch (error) {
             fail('The browser could not read that ROM file.', String(error));
             return;
@@ -195,7 +199,11 @@
           window.EJS_pathtodata = EJS_DATA;
           window.EJS_startOnLoaded = true;
           window.EJS_backgroundColor = '#050a08';
-          if (biosUrl) window.EJS_biosUrl = biosUrl;
+          // Hand the BIOS File itself to EmulatorJS. Its downloadGameFile()
+          // reads File blobs and writes them to the core file system under
+          // File.name, so the parent can pass a file already named for the
+          // core (bios_CD_U.bin, scph5501.bin, saturn_bios.bin, ...).
+          if (data.biosFile) window.EJS_biosUrl = data.biosFile;
           if (data.core === 'psp') window.EJS_threads = true;
 
           window.EJS_ready = function () {
@@ -206,8 +214,42 @@
               runningFallback = window.setTimeout(markRunning, 2500);
             }
           };
-          // "start" fires when the game itself begins.
-          window.EJS_onGameStart = markRunning;
+          // "start" fires when the game itself begins. After a BIOS hot swap
+          // the parent passes the save state from the previous core session;
+          // apply it before lifting the loading veil so the swap feels seamless.
+          window.EJS_onGameStart = function () {
+            if (!data.loadState) {
+              markRunning();
+              return;
+            }
+            window.setTimeout(function () {
+              var finished = false;
+              var finish = function () {
+                if (finished) return;
+                finished = true;
+                markRunning();
+              };
+              // Never leave the loading veil up if a core's loadState never
+              // settles. The state restore is best effort after a BIOS swap.
+              window.setTimeout(finish, 2500);
+              try {
+                var emu = window.EJS_emulator;
+                if (emu && emu.gameManager && typeof emu.gameManager.loadState === 'function') {
+                  var restored = emu.gameManager.loadState(data.loadState);
+                  if (restored && typeof restored.then === 'function') {
+                    restored.then(finish, function (error) {
+                      console.warn('[AGgems emulator] state restore skipped after BIOS swap', error);
+                      finish();
+                    });
+                    return;
+                  }
+                }
+              } catch (error) {
+                console.warn('[AGgems emulator] state restore skipped after BIOS swap', error);
+              }
+              finish();
+            }, 120);
+          };
 
           sendStatus('loading', 'Loading the ' + data.core + ' core from EmulatorJS.');
 
@@ -235,12 +277,61 @@
           document.body.appendChild(script);
         }
 
+        // AGgems touch controller input. EmulatorJS exposes the same
+        // simulateInput(player, index, value) call its own virtual gamepad
+        // uses: 1/0 for buttons, signed 0..32767 for analog axes.
+        function applyInput(index, value) {
+          if (!running || !window.EJS_emulator || !window.EJS_emulator.gameManager) return;
+          if (typeof index !== 'number' || typeof value !== 'number' || !isFinite(value)) return;
+          try {
+            window.EJS_emulator.gameManager.simulateInput(0, index, Math.max(-32768, Math.min(32768, value)));
+          } catch (error) {
+            /* Input can arrive in the gap between core teardown and reload. */
+          }
+        }
+
+        // Snapshot the running core before the parent reloads it with a new
+        // BIOS. Cores without save states simply answer supported: false.
+        function exportState() {
+          var fallback = { type: 'state', supported: false, data: null };
+          if (!running || !window.EJS_emulator || !window.EJS_emulator.gameManager) {
+            post(fallback);
+            return;
+          }
+          try {
+            var manager = window.EJS_emulator.gameManager;
+            var supported =
+              typeof manager.supportsStates === 'function' ? Boolean(manager.supportsStates()) : true;
+            if (!supported || typeof manager.getState !== 'function') {
+              post(fallback);
+              return;
+            }
+            var state = manager.getState();
+            if (state && state.byteLength) {
+              post({ type: 'state', supported: true, data: new Uint8Array(state) });
+            } else {
+              post(fallback);
+            }
+          } catch (error) {
+            post(fallback);
+          }
+        }
+
         window.addEventListener('message', function (event) {
           if (event.source !== window.parent) return;
           if (event.origin !== window.location.origin) return;
           var data = event.data;
-          if (data && data.source === PARENT_SOURCE && data.type === 'boot') {
+          if (!data || data.source !== PARENT_SOURCE) return;
+          if (data.type === 'boot') {
             boot(data);
+            return;
+          }
+          if (data.type === 'input') {
+            applyInput(data.index, data.value);
+            return;
+          }
+          if (data.type === 'export-state') {
+            exportState();
           }
         });
       })();

@@ -24,6 +24,7 @@ export function InlineFooter({ note }: InlineFooterProps) {
       <nav className="page-footer__links" aria-label="Footer">
         <Link to="/">Home</Link>
         <Link to="/emulator">Emulator</Link>
+        <Link to="/settings">Settings</Link>
         <Link to="/more-info">More Info</Link>
         <Link to="/status">Status</Link>
         <button type="button" onClick={openPreferences} className="page-footer__privacy">

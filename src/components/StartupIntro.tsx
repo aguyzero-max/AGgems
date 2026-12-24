@@ -60,9 +60,11 @@ interface StartupIntroProps {
   onReveal: () => void;
   /** Called after the dissolve has finished; unmount the overlay. */
   onFinish: () => void;
+  /** Preview mode is opened from Settings; it never marks the opening as seen. */
+  preview?: boolean;
 }
 
-export function StartupIntro({ onReveal, onFinish }: StartupIntroProps) {
+export function StartupIntro({ onReveal, onFinish, preview = false }: StartupIntroProps) {
   const [phase, setPhase] = useState<Phase>('checking');
   const phaseRef = useRef<Phase>('checking');
   const timersRef = useRef<number[]>([]);
@@ -321,6 +323,11 @@ export function StartupIntro({ onReveal, onFinish }: StartupIntroProps) {
         const dy = rect.top + rect.height / 2 - originY;
         const scale = 1 + (rect.width / from.width - 1) * ease;
         gem.style.transform = `translate(calc(-50% + ${dx * ease}px), calc(-50% + ${dy * ease}px)) scale(${scale})`;
+      } else {
+        // Preview mode has no Home hero to fly into; let the crystal shrink
+        // and fade in place while the curtain clears.
+        gem.style.transform = `translate(-50%, -50%) scale(${1 - ease * 0.22})`;
+        gem.style.opacity = String(1 - ease * 0.9);
       }
 
       if (progress < 1) frame = window.requestAnimationFrame(step);
@@ -330,6 +337,7 @@ export function StartupIntro({ onReveal, onFinish }: StartupIntroProps) {
     return () => {
       window.cancelAnimationFrame(frame);
       gem.style.transform = '';
+      gem.style.opacity = '';
     };
   }, [phase]);
 
@@ -347,9 +355,10 @@ export function StartupIntro({ onReveal, onFinish }: StartupIntroProps) {
       className={`intro is-${phase}`}
       role="dialog"
       aria-modal="true"
-      aria-label="AGgems X startup"
+      aria-label={preview ? 'AGgems X startup preview' : 'AGgems X startup'}
       tabIndex={-1}
       data-sound="off"
+      data-preview={preview || undefined}
       onPointerDown={handlePointerDown}
     >
       <div className="intro__curtain" aria-hidden="true">

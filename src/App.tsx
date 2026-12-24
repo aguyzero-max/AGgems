@@ -12,6 +12,7 @@ import Home from './pages/Home';
 import { useGlassPointer } from './hooks/useGlassPointer';
 import { exitTween, routeEnter } from './lib/motion';
 import { playUiSound } from './lib/sound';
+import { getSettings } from './lib/settings';
 
 // Home is imported directly so it is already in the DOM the instant the opening
 // curtain starts to clear. Every other route stays lazy-loaded.
@@ -22,6 +23,7 @@ const Netplay = lazy(() => import('./pages/Netplay'));
 const Status = lazy(() => import('./pages/Status'));
 const About = lazy(() => import('./pages/About'));
 const Changelog = lazy(() => import('./pages/Changelog'));
+const Settings = lazy(() => import('./pages/Settings'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 const INTRO_SEEN_KEY = 'aggems.intro.seen.v1';
@@ -43,17 +45,21 @@ function AppShell() {
   useGlassPointer();
 
   // ── Startup opening ───────────────────────────────────────────────────────
-  // The opening runs once per tab session on the Home route, never on deep
-  // links and never when the visitor prefers reduced motion. Until the curtain
-  // starts to clear, the app itself is not mounted, so nothing animates or
-  // takes focus behind the overlay.
+  // By default the opening runs once per tab session on the Home route. When
+  // the visitor turns on "Play the opening every time Home loads" in Settings,
+  // it plays on every fresh Home load instead. It never runs on deep links and
+  // never when the visitor prefers reduced motion. Until the curtain starts to
+  // clear, the app itself is not mounted, so nothing animates or takes focus
+  // behind the overlay.
   const [intro, setIntro] = useState<IntroStage>(() => {
     if (location.pathname !== '/') return 'none';
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 'none';
-    try {
-      if (window.sessionStorage.getItem(INTRO_SEEN_KEY) === '1') return 'none';
-    } catch {
-      // If session storage is blocked, the opening still plays normally.
+    if (!getSettings().introEveryStartup) {
+      try {
+        if (window.sessionStorage.getItem(INTRO_SEEN_KEY) === '1') return 'none';
+      } catch {
+        // If session storage is blocked, the opening still plays normally.
+      }
     }
     return 'waiting';
   });
@@ -208,6 +214,7 @@ function AppShell() {
                 <Route path="/status" element={<Status />} />
                 <Route path="/about" element={<About />} />
                 <Route path="/changelog" element={<Changelog />} />
+                <Route path="/settings" element={<Settings />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </Suspense>
