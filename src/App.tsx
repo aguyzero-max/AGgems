@@ -7,12 +7,13 @@ import { VersionRail } from './components/VersionRail';
 import { PrivacyProvider } from './components/Privacy';
 import { SoundProvider } from './components/Sound';
 import { StartupIntro } from './components/StartupIntro';
+import { TutorialSequence } from './components/TutorialSequence';
 import { GemMark } from './components/GemMark';
 import Home from './pages/Home';
 import { useGlassPointer } from './hooks/useGlassPointer';
 import { exitTween, routeEnter } from './lib/motion';
 import { playUiSound } from './lib/sound';
-import { getSettings } from './lib/settings';
+import { getSettings, hasSeenTutorial, markTutorialSeen } from './lib/settings';
 
 // Home is imported directly so it is already in the DOM the instant the opening
 // curtain starts to clear. Every other route stays lazy-loaded.
@@ -28,7 +29,8 @@ const NotFound = lazy(() => import('./pages/NotFound'));
 
 const INTRO_SEEN_KEY = 'aggems.intro.seen.v1';
 
-type IntroStage = 'none' | 'waiting' | 'revealing';
+type IntroStage = 'none' | 'waiting' | 'revealing' | 'handoff';
+type TutorialStage = 'off' | 'armed' | 'on' | 'revealing';
 
 function RouteLoading() {
   return (
@@ -63,11 +65,34 @@ function AppShell() {
     }
     return 'waiting';
   });
+  // First visit on Home: the opening hands off into a short automatic tour
+  // before Home appears. Returning visitors go straight to Home as before.
+  const [tutorial, setTutorial] = useState<TutorialStage>(() =>
+    intro === 'waiting' && !hasSeenTutorial() ? 'armed' : 'off',
+  );
+  const tutorialRef = useRef(tutorial);
+  tutorialRef.current = tutorial;
   const hadIntroRef = useRef(intro !== 'none');
-  const appVisible = intro !== 'waiting';
+  const appVisible = intro === 'revealing' || (intro === 'none' && tutorial !== 'on');
 
   const revealIntro = useCallback(() => {
     setIntro((current) => (current === 'waiting' ? 'revealing' : current));
+  }, []);
+  const startTutorial = useCallback(() => {
+    setIntro('handoff');
+    setTutorial('on');
+  }, []);
+  const revealTutorial = useCallback(() => {
+    setTutorial('revealing');
+  }, []);
+  const finishTutorial = useCallback(() => {
+    markTutorialSeen();
+    try {
+      window.sessionStorage.setItem(INTRO_SEEN_KEY, '1');
+    } catch {
+      // Storage can be blocked in private windows; closing still works.
+    }
+    setTutorial('off');
   }, []);
   // Mark the opening as seen only when it finishes or is skipped. The first
   // visit on GitHub Pages reloads once after the service worker claims the page
@@ -79,27 +104,38 @@ function AppShell() {
     } catch {
       // Storage can be blocked in private windows; closing still works.
     }
+    // If the opening was skipped, skip the tour too and remember that.
+    if (tutorialRef.current === 'armed') {
+      markTutorialSeen();
+      setTutorial('off');
+    }
     setIntro('none');
   }, []);
 
   useEffect(() => {
     const root = document.documentElement;
-    if (intro !== 'none') root.dataset.intro = intro;
+    let value: string | null = null;
+    if (intro === 'waiting') value = 'waiting';
+    else if (intro === 'revealing') value = 'revealing';
+    else if (intro === 'handoff') value = 'handoff';
+    else if (tutorial === 'on') value = 'tutorial';
+    else if (tutorial === 'revealing') value = 'tutorial-revealing';
+    if (value) root.dataset.intro = value;
     else delete root.dataset.intro;
     return () => {
       delete root.dataset.intro;
     };
-  }, [intro]);
+  }, [intro, tutorial]);
 
-  // Hand keyboard focus to the page once the opening has fully left.
+  // Hand keyboard focus to the page once the opening (and tour) has fully left.
   useEffect(() => {
-    if (intro !== 'none' || !hadIntroRef.current) return;
+    if (intro !== 'none' || tutorial !== 'off' || !hadIntroRef.current) return;
     hadIntroRef.current = false;
     const frame = window.requestAnimationFrame(() => {
       document.getElementById('main-content')?.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [intro]);
+  }, [intro, tutorial]);
 
   // ── Route transition choreography ────────────────────────────────────────
   // `displayLocation` is the page currently on screen. When the real location
@@ -224,7 +260,17 @@ function AppShell() {
 
       {appVisible && <VersionRail />}
 
-      {intro !== 'none' && <StartupIntro onReveal={revealIntro} onFinish={finishIntro} />}
+      {intro !== 'none' && (
+        <StartupIntro
+          onReveal={revealIntro}
+          onFinish={finishIntro}
+          onTutorial={tutorial === 'armed' || tutorial === 'on' ? startTutorial : undefined}
+        />
+      )}
+
+      {(tutorial === 'on' || tutorial === 'revealing') && (
+        <TutorialSequence onReveal={revealTutorial} onFinish={finishTutorial} />
+      )}
     </div>
   );
 }

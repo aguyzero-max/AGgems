@@ -118,6 +118,26 @@ export const DEFAULT_SETTINGS: AppSettings = {
 
 export const SETTINGS_STORAGE_KEY = 'aggems.settings.v1';
 
+/** Set once a first-time visitor finishes or skips the quick tour. */
+export const TUTORIAL_SEEN_KEY = 'aggems.tutorial.seen.v1';
+
+export function hasSeenTutorial(): boolean {
+  try {
+    return window.localStorage.getItem(TUTORIAL_SEEN_KEY) === '1';
+  } catch {
+    // If storage is blocked, do not trap the visitor in the tour on every load.
+    return true;
+  }
+}
+
+export function markTutorialSeen() {
+  try {
+    window.localStorage.setItem(TUTORIAL_SEEN_KEY, '1');
+  } catch {
+    // Storage can be blocked in private windows; the tour still closes.
+  }
+}
+
 function isSiteColor(value: unknown): value is SiteColorId {
   return SITE_COLORS.some((item) => item.id === value);
 }

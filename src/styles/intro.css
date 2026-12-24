@@ -6,7 +6,10 @@
 
 html[data-intro="true"] .skip-link,
 html[data-intro="waiting"] .skip-link,
-html[data-intro="revealing"] .skip-link {
+html[data-intro="revealing"] .skip-link,
+html[data-intro="handoff"] .skip-link,
+html[data-intro="tutorial"] .skip-link,
+html[data-intro="tutorial-revealing"] .skip-link {
   visibility: hidden;
   pointer-events: none;
 }
@@ -38,7 +41,25 @@ html[data-intro="revealing"] .hero__gem {
 }
 
 .intro.is-revealing,
-.intro.is-leaving {
+.intro.is-leaving,
+.intro.is-handoff {
+  pointer-events: none;
+}
+
+/* First visit: the curtain does not fade to Home. It dissolves into the tour
+   backdrop (the same dark field) while the stage hands over to the tour gem. */
+.intro.is-handoff .intro__curtain {
+  animation: intro-curtain-out 0.6s ease both;
+}
+
+.intro.is-handoff .intro__stage {
+  animation: intro-decor-out 0.48s ease both;
+}
+
+.intro.is-handoff .intro__meta,
+.intro.is-handoff .intro__skip,
+.intro.is-handoff .intro__gate {
+  opacity: 0;
   pointer-events: none;
 }
 

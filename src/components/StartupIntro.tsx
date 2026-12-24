@@ -28,12 +28,15 @@ import { isSoundEnabled, stopUiSounds } from '../lib/sound';
  * scene waits in a quiet "Press any button to start" state, which is both a
  * familiar console beat and a real click/key press that unlocks the clip.
  */
-type Phase = 'checking' | 'gate' | 'playing' | 'revealing' | 'leaving';
+type Phase = 'checking' | 'gate' | 'playing' | 'revealing' | 'handoff' | 'leaving';
 
 const REVEAL_AT_MS = 2500;
 const REVEAL_DURATION_MS = 880;
 const FLIGHT_MS = 820;
 const LEAVE_DURATION_MS = 380;
+/** First visit: let the full clip play, then hand off to the quick tour. */
+const TUTORIAL_HANDOFF_MS = 3050;
+const HANDOFF_DURATION_MS = 620;
 const BASE_URL = import.meta.env.BASE_URL;
 
 const MOTES = [
@@ -62,9 +65,16 @@ interface StartupIntroProps {
   onFinish: () => void;
   /** Preview mode is opened from Settings; it never marks the opening as seen. */
   preview?: boolean;
+  /** First visit: hand off to the quick tour instead of fading to Home. */
+  onTutorial?: () => void;
 }
 
-export function StartupIntro({ onReveal, onFinish, preview = false }: StartupIntroProps) {
+export function StartupIntro({
+  onReveal,
+  onFinish,
+  preview = false,
+  onTutorial,
+}: StartupIntroProps) {
   const [phase, setPhase] = useState<Phase>('checking');
   const phaseRef = useRef<Phase>('checking');
   const timersRef = useRef<number[]>([]);
@@ -72,6 +82,11 @@ export function StartupIntro({ onReveal, onFinish, preview = false }: StartupInt
   const finishedRef = useRef(false);
   const startedRef = useRef(false);
   const startingRef = useRef(false);
+
+  // Keep the handoff callback in a ref so a parent re-render cannot change
+  // the timeline callbacks and restart (or clear) the opening timers.
+  const onTutorialRef = useRef(onTutorial);
+  onTutorialRef.current = onTutorial;
 
   const audioRef = useRef<HTMLAudioElement>(null);
   const gemRef = useRef<HTMLDivElement>(null);
@@ -119,11 +134,21 @@ export function StartupIntro({ onReveal, onFinish, preview = false }: StartupInt
 
   const beginReveal = useCallback(() => {
     const current = phaseRef.current;
-    if (finishedRef.current || current === 'revealing' || current === 'leaving') return;
+    if (finishedRef.current || current === 'revealing' || current === 'leaving' || current === 'handoff') return;
     setPhaseSafe('revealing');
     onReveal();
     later(finish, REVEAL_DURATION_MS);
   }, [finish, later, onReveal, setPhaseSafe]);
+
+  // The curtain stays dark and dissolves into the tour's identical backdrop;
+  // the crystal, ribbons and wordmark fade away while the tour takes over.
+  const beginHandoff = useCallback(() => {
+    const current = phaseRef.current;
+    if (finishedRef.current || current === 'handoff' || current === 'revealing' || current === 'leaving') return;
+    setPhaseSafe('handoff');
+    onTutorialRef.current?.();
+    later(finish, HANDOFF_DURATION_MS);
+  }, [finish, later, setPhaseSafe]);
 
   const beginTimeline = useCallback(() => {
     const current = phaseRef.current;
@@ -138,11 +163,13 @@ export function StartupIntro({ onReveal, onFinish, preview = false }: StartupInt
     // first timer while the phase is already "playing". Re-arming here keeps
     // the opening moving in that case too.
     if (revealTimerRef.current !== null) window.clearTimeout(revealTimerRef.current);
+    const holdForTutorial = Boolean(onTutorialRef.current);
     revealTimerRef.current = window.setTimeout(() => {
       revealTimerRef.current = null;
-      beginReveal();
-    }, REVEAL_AT_MS);
-  }, [beginReveal, setPhaseSafe]);
+      if (holdForTutorial) beginHandoff();
+      else beginReveal();
+    }, holdForTutorial ? TUTORIAL_HANDOFF_MS : REVEAL_AT_MS);
+  }, [beginHandoff, beginReveal, setPhaseSafe]);
 
   /** Start from a real click, tap or key press. */
   const startSequence = useCallback(() => {
@@ -188,7 +215,7 @@ export function StartupIntro({ onReveal, onFinish, preview = false }: StartupInt
       finish();
       return;
     }
-    if (current === 'leaving') return;
+    if (current === 'leaving' || current === 'handoff') return;
 
     clearTimers();
     stopUiSounds();
