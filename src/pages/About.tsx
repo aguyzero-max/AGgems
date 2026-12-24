@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { ArrowUpRight, Clapperboard, Music2, UserRound } from 'lucide-react';
+import { ArrowUpRight, Clapperboard, UserRound } from 'lucide-react';
 import { PageHeader, PageShell } from '../components/PageShell';
 import { InlineFooter } from '../components/InlineFooter';
 import { GemMark } from '../components/GemMark';

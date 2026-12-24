@@ -2,7 +2,7 @@
 
 **Version 11.0.0 — Made by AGuyProductions**
 
-A complete rebuild of the original AGgems site as a production-ready, single-page, multi-console emulator, hosted on GitHub Pages at **[aguyzero-max.github.io/AGgems](https://aguyzero-max.github.io/AGgems/)** from the public repository **[aguyzero-max/AGgems](https://github.com/aguyzero-max/AGgems)**. The green gem identity stays; the material, motion and architecture are new. Built with **Vite 8 + React 19 + TypeScript + Motion (motion/react) + Tailwind CSS v4 utilities + hand-written CSS layers**, with **EmulatorJS** embedded in an isolated same-origin iframe.
+A complete rebuild of the original AGgems site as a production-ready, single-page, multi-console emulator, hosted on GitHub Pages at **[aguyzero-max.github.io/AGgems](https://aguyzero-max.github.io/AGgems/)** from the public repository **[aguyzero-max/AGgems](https://github.com/aguyzero-max/AGgems)**. The green gem identity stays; the material, motion and architecture are new. Built with **Vite 8 + React 19 + TypeScript + Motion (motion/react) + Tailwind CSS v4 utilities + hand-written CSS layers**, with **EmulatorJS** embedded in an isolated same-origin iframe. Menu sounds come from **UI SFX (`uisfx`)** and a short console-style opening uses the supplied startup clip.
 
 > Your ROMs never leave your device. Files are read in the browser, passed to the player iframe as `File` objects, and turned into blob URLs inside that frame only.
 
@@ -35,7 +35,7 @@ No `.env` file is required. Optional: `VITE_ENABLE_ANALYTICS=true` lets a dev bu
 
 | Route         | Page        | Notes                                                                 |
 | ------------- | ----------- | --------------------------------------------------------------------- |
-| `/`           | Home        | Gem hero, wordmark, tagline, seven-action glass grid, ambient field   |
+| `/`           | Home        | Gem hero, wordmark, tagline, seven-action glass grid, ambient field; startup opening on first load |
 | `/emulator`   | Emulator    | Immersive header-less library, search, family filters, player overlay |
 | `/more-info`  | More Info   | ROM education, legal tone, Nintendo/Sega/Atari/Other accordions        |
 | `/downloads`  | Download ROMs | Legal sources and a homebrew-first guide                             |
@@ -60,6 +60,7 @@ scripts/generate-assets.mjs    Sharp-based icon generation from favicon.svg
 LICENSE                        CC0 1.0 Universal
 public/
   emulator-frame.html          EmulatorJS iframe bridge (boot protocol, status, activity)
+  audio/startup.{mp3,ogg}      3.25 s opening clip cut from the supplied startup SFX
   favicon.svg                  Full-bleed app icon
   icons/                       32, 180, 192, 512, maskable
   manifest.webmanifest         PWA manifest + shortcuts (scope-relative URLs)
@@ -68,7 +69,7 @@ public/
   robots.txt, sitemap.xml
 src/
   main.tsx                     React root, router basename, production-only SW registration
-  App.tsx                      Route stage machine, lazy routes, gem bridge, Header/Rail
+  App.tsx                      Startup gate, route stage machine, lazy routes, gem bridge, Header/Rail
   index.css                    Tailwind import + CSS layer order
   data/
     version.ts                 VERSION = '11.0.0' source of truth
@@ -77,12 +78,15 @@ src/
   lib/
     motion.ts                  Spring/tween tokens + shared variants
     emulator.ts                Parent/frame message constants + payload types
+    sound.ts                   Lazy UI SFX player, organic pack, sound preference
   hooks/
     useGlassPointer.ts         One delegated pointer listener → --mx/--my on [data-glass]
     useModalFocus.ts           Focus trap, initial focus, restore, Escape, scroll lock
     useStatusMonitor.ts        Real timed probes for the Status page
   components/
     GemMark.tsx, XMark.tsx     Faceted emerald gem and the glass-cut X
+    StartupIntro.tsx           Console-style opening, start gate, gem hand-off
+    Sound.tsx                  Sound provider, delegated press/hover cues, toggle
     AmbientBackground.tsx      Fixed orbs, light rays, shard field, noise
     Header.tsx                 Floating glass nav + mobile menu (morphs out on /emulator)
     VersionRail.tsx            Fixed “Version 11.0.0 — Made by AGuyProductions”
@@ -100,6 +104,7 @@ src/
     base.css                   Tokens, reset extras, glass material, buttons, gems, modal base
     chrome.css                 Ambient bg, header, menu, version rail, route gem, privacy
     home.css                   Hero, action grid, floating cards
+    intro.css                  Startup opening, light tunnel, ribbons, gate, hand-off
     emulator.css               Library, console cards, drop dialog, player, chart
     pages.css                  More Info, Downloads, Netplay, About, Changelog, 404
     status.css                 Status hero, orbits, service cards
@@ -126,7 +131,7 @@ Route chunks are lazy-loaded (`React.lazy` + `Suspense`), so the home page ships
 - `GemMark` is an SVG with ten hand-tuned facets, a table gradient, rim stroke and optional sparkle. Light sweeps across it through CSS (`filter: hue-rotate` drift + a moving specular sheen in `base.css`), so it catches light without JavaScript.
 - `XMark` is a custom glass-cut X, not a font glyph; in the hero it sits beside the wordmark, in the header it is 14px.
 - `AmbientBackground` is fixed behind everything: three blurred green orbs, two slow corner light rays, drifting square glass shards (with slight mouse parallax via CSS variables set in App), and grain. It fades out on `/emulator` and during games.
-- No custom sound is included. The brief made it optional and restraint was preferred.
+- Sound is opt-in-feeling but on by default: the toggle lives in the header and mobile menu, the browser decides whether the opening may autoplay, and reduced-motion visitors skip the opening.
 
 ### Motion
 
@@ -139,6 +144,32 @@ Core library: **Motion 15 (`motion/react`)**. Shared tokens are in `src/lib/moti
 - **Interactive springs**: cards and buttons use `whileHover` / `whileTap` spring states; the compile-time `MotionConfig reducedMotion="user"` in `App.tsx` plus CSS media queries both honour the OS setting.
 - **Command bar** (`EmulatorSession`): the player chrome wakes on pointer movement, forwards activity from inside the iframe (throttled to one `postMessage` per 800 ms), and dims to a quiet state after 3.4 s of idle while a game is running.
 - **Status indicators**: breathing dot/pulse animations are CSS keyframes; the orbit rings around the overall status are slow CSS rotations.
+
+---
+
+## Sound and startup opening
+
+### Sound library
+
+- **UI SFX (`uisfx` 0.4.0)** supplies the interface sounds: 78 semantic cues, 12 interchangeable sound packs, 936 recorded/synthesized sounds. The runtime is 12 kB, has zero dependencies, and synthesizes each cue in the browser, so menu sounds add no audio file downloads.
+- The site uses the **`organic`** pack, chosen for its soft, round, water-like ticks and pops — the closest match to the bubbly Steam Big Picture feel. Change `PACK` in `src/lib/sound.ts` to `rubber`, `glass`, `arcade`, `dreamy`, `scifi`, etc. to re-skin every cue at once.
+- `SoundProvider` installs one delegated listener set for the whole app: `press` on buttons, links, cards and chips; a quieter `hover` tick on pointer hover; `toggle-on` / `toggle-off` for the sound switch; and `open` on route changes. Elements can opt out with `data-sound="off"`; controls that play their own cue use `data-sound="self"`.
+- The header has a round sound toggle (it moves into the mobile menu below 420 px). The choice is saved in `localStorage['aggems.sound.v1']` as `on` or `off` and defaults to on. When sound is off, no cue plays and the opening runs silently without the start gate.
+- Library licences: code is MIT, sounds are CC0 (`node_modules/uisfx/LICENSE` and `LICENSE-AUDIO`). Attribution is not required.
+
+### Opening clip
+
+The supplied `startup.wav` (6.79 s, 44.1 kHz stereo float) was trimmed to the first **3.25 s**, loudness-normalised to −16 LUFS with a −1.5 dB true-peak ceiling, given a 0.53 s fade-out and encoded as `public/audio/startup.mp3` (128 kbps) and `public/audio/startup.ogg`.
+
+### Sequence and autoplay
+
+- The opening plays **once per tab session** on a full load of Home only (`sessionStorage['aggems.intro.seen.v1']`). It is skipped on deep links such as `/emulator`, after in-app navigation, and whenever `prefers-reduced-motion: reduce` is set.
+- Browsers block audible autoplay before a user gesture. On mount the clip tries to play; if the browser allows it, the sequence starts by itself. If it is blocked (the usual first-visit case), the same scene waits at a console-style **“Press any button to start”** gate. Clicking anywhere, or pressing any key except Tab and modifier shortcuts, starts the clip and animation together. A visible `Skip intro` button and `Escape` skip it. The gate is also why sound is reliably audible on the first visit.
+- Timeline after start: 0–1.9 s ribbons sweep in, the Xbox-style light tunnel and rings expand, and the emerald crystal forms; 1.3–2.5 s the wordmark resolves; at 2.5 s the curtain clears while the crystal flies to the Home hero gem. The overlay is gone at about 3.4 s. The clip ends at 3.25 s, inside the dissolve, so there is no pause between opening and page.
+- During `is-revealing`, Home and the header mount underneath the fading curtain. The real `.hero__gem` is hidden by CSS while a clone tracks its live rectangle every animation frame and lands in the same spot; the hand-over commits when the overlay unmounts, so there is no blank frame, double gem, or layout jump. Home is imported in the main bundle (not lazy) so no loading fallback can appear during the reveal.
+- The overlay is portaled to `<body>` at `z-index: 120`, above the privacy banner (`80`), dialogs (`84`) and skip link. The skip link is hidden while `html[data-intro]` is set. Focus moves to the gate button, then to the main content when the overlay leaves.
+- If a visitor has sound off, the visual sequence runs by itself from 0 s with no gate and no audio. If the clip file cannot play, the visuals still run on their fallback timer.
+- The worker precaches both audio files and serves `/audio/*` cache-first, so the opening sound and page work offline after the first visit.
 
 ---
 
@@ -235,7 +266,7 @@ Until then, all netplay UI remains `aria-disabled` or clearly labelled preview.
 
 - `index.html` includes title/description, canonical, theme colour, Open Graph and Twitter tags, JSON-LD, SVG + PNG favicons, Apple touch icon, manifest (`crossorigin="use-credentials"`), and an inline dark background so first paint is never white. `public/og-image.jpg` is a 1200×630 capture of the Home hero (54 KB).
 - `public/manifest.webmanifest`: standalone display, dark theme colours, 192/512/maskable icons and two shortcuts (Open Emulator, System Status). URLs are relative to the manifest, so the same file works at a domain root and under `/AGgems/`.
-- `public/sw.js` is registered in `main.tsx` **only in production**, at `${BASE_URL}sw.js` with scope `${BASE_URL}`. All cache keys derive from the registration scope. Navigations are network-first with a cached app-shell fallback; content-hashed assets, icons, manifest and the emulator frame are cache-first and stored on first use. Cross-origin requests and `?probe=` status checks are never intercepted. The worker also attaches the isolation headers to its responses so GitHub Pages can run the threaded PSP core; on the first visit `main.tsx` reloads once after the worker claims the page (never on Vercel, where the headers are already present). Bump `CACHE_VERSION` in `public/sw.js` whenever you change `emulator-frame.html` or the worker itself.
+- `public/sw.js` is registered in `main.tsx` **only in production**, at `${BASE_URL}sw.js` with scope `${BASE_URL}`. All cache keys derive from the registration scope. Navigations are network-first with a cached app-shell fallback; content-hashed assets, icons, manifest, the startup audio and the emulator frame are cache-first and stored on first use. Cross-origin requests and `?probe=` status checks are never intercepted. The worker also attaches the isolation headers to its responses so GitHub Pages can run the threaded PSP core; on the first visit `main.tsx` reloads once after the worker claims the page (never on Vercel, where the headers are already present). Bump `CACHE_VERSION` in `public/sw.js` whenever you change `emulator-frame.html` or the worker itself.
 - Icons are generated from the single SVG source: `npm run assets` writes `public/icons/{favicon-32,apple-touch-icon,icon-192,icon-512,maskable-512}.png`. The gem sits inside the 80% safe zone, so the same full-bleed artwork works as a maskable icon.
 - `robots.txt` and `sitemap.xml` cover all public routes.
 
@@ -284,7 +315,7 @@ The app is fully static; there is no API, database or server runtime. It is buil
 
 - **Restraint over spectacle.** The strongest effects (gem, primary action, status rings) get the glow, refraction and chroma. Body text and secondary cards stay quiet so the product feels premium instead of noisy.
 - **Green-black, not black-black.** Backgrounds are near-black with real emerald undertone (`#050a08` → `#0a1612`); glass panels are tinted green rather than neutral grey so every surface belongs to the same material.
-- **Glass that costs almost nothing.** Cursor refraction is two radial gradients driven by two CSS variables; grain is one tiny data URI; the ambient field is CSS gradients and a handful of elements. No WebGL/WebAudio/canvas is needed on the main page, which keeps mid-range laptops and phones smooth and the JS payload small.
+- **Glass that costs almost nothing.** Cursor refraction is two radial gradients driven by two CSS variables; grain is one tiny data URI; the ambient field is CSS gradients plus one small 2D canvas for glass motes. No WebGL is used, and Web Audio is created lazily only for optional sound, which keeps mid-range laptops and phones smooth and the JS payload small.
 - **Continuous, never cut.** The persistent header, fixed ambient field, decoupled route stage and gem bridge mean that moving between pages feels like one surface rearranging. A short blur/lift exit is paired with a spring entrance; the next page mounts only when the old one has left, so there is no layout fight or flash.
 - **Springs for touch, tweens for exits.** Anything the visitor pushes, hovers or drags uses spring physics. Anything leaving uses a fast tween so it never adds bounce or latency.
 - **Honest features.** Netplay is a designed preview, not a fake room. Status numbers are real probes, including gaps on failure. Privacy is opt-in analytics with essential-only as the default close action. The emulator tells the truth about loading, errors and PSP requirements.
@@ -297,6 +328,8 @@ The app is fully static; there is no API, database or server runtime. It is buil
 
 - No game ROMs, BIOS files, save-state cloud or accounts are included. Saves live inside EmulatorJS’s in-browser storage for the current session/browser.
 - Netplay is a preview only (see above).
+- Sound starts only after a click or key press unless the browser allows audible autoplay. The opening appears once per tab session on Home; open a new tab or clear session storage to see it again. Visitors who prefer reduced motion skip it.
+- UI SFX cues are synthesized at runtime, so play them in a real browser to check volume on the target device. The intro clip is trimmed from the supplied `startup.wav`; replace `public/audio/startup.{mp3,ogg}` to change it and bump `CACHE_VERSION` in `public/sw.js`.
 - EmulatorJS cores load from the public CDN by default; first launch needs a connection. Self-host them for offline use.
 - PSP requires a recent desktop browser with cross-origin isolation; Safari/iOS and some embedded browsers may not provide threaded WASM.
 - The service worker caches the shell after the first production visit; if you change `emulator-frame.html`, bump `CACHE_VERSION` so returning visitors get the new bridge.

@@ -935,8 +935,12 @@
     height: 30px;
   }
 
-  .mobile-menu__privacy {
-    padding-top: 10px;
+  .header-sound {
+    display: none;
+  }
+
+  .mobile-menu__utils {
+    padding-top: 6px;
   }
 
   .hero__kicker {

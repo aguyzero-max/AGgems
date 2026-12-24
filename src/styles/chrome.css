@@ -395,14 +395,23 @@ html[data-emulator-session="true"] .ambient {
   color: #ddfff2;
 }
 
-.mobile-menu__privacy {
+.mobile-menu__utils {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+  padding: 8px 12px 3px;
+  border-top: 1px solid rgba(190, 255, 227, 0.08);
+}
+
+.mobile-menu__utility {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
-  margin-top: 8px;
-  padding: 12px 12px 3px;
-  border-top: 1px solid rgba(190, 255, 227, 0.08);
+  min-height: 34px;
+  padding: 5px 0;
+  border: 0;
   border-radius: 0;
   background: none;
   color: var(--ink-3);
@@ -411,8 +420,13 @@ html[data-emulator-session="true"] .ambient {
   transition: color 0.2s ease;
 }
 
-.mobile-menu__privacy:hover {
+.mobile-menu__utility svg {
   color: var(--emerald-2);
+}
+
+.mobile-menu__utility:hover,
+.mobile-menu__utility[aria-pressed="true"] {
+  color: var(--ink);
 }
 
 /* ── Version rail ────────────────────────────────────────────────────────── */

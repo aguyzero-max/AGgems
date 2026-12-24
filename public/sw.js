@@ -31,7 +31,7 @@
  *
  * Bump CACHE_VERSION on every production release.
  */
-const CACHE_VERSION = 'aggems-shell-v11.0.0';
+const CACHE_VERSION = 'aggems-shell-v11.0.0-sound';
 
 // e.g. "/" at a domain root, "/AGgems/" on GitHub Pages project sites.
 const BASE = new URL(self.registration.scope).pathname;
@@ -75,6 +75,8 @@ const PRECACHE = [
   at('icons/icon-192.png'),
   at('icons/icon-512.png'),
   at('icons/apple-touch-icon.png'),
+  at('audio/startup.mp3'),
+  at('audio/startup.ogg'),
 ];
 
 self.addEventListener('install', (event) => {
@@ -145,6 +147,7 @@ self.addEventListener('fetch', (event) => {
   const isStaticAsset =
     url.pathname.startsWith(at('assets/')) ||
     url.pathname.startsWith(at('icons/')) ||
+    url.pathname.startsWith(at('audio/')) ||
     [at('favicon.svg'), at('manifest.webmanifest'), at('emulator-frame.html')].includes(url.pathname);
 
   if (!isStaticAsset) return;

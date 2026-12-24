@@ -1,17 +1,20 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Route, Routes, useLocation, type Location } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
 import { AmbientBackground } from './components/AmbientBackground';
 import { Header } from './components/Header';
 import { VersionRail } from './components/VersionRail';
 import { PrivacyProvider } from './components/Privacy';
+import { SoundProvider } from './components/Sound';
+import { StartupIntro } from './components/StartupIntro';
 import { GemMark } from './components/GemMark';
+import Home from './pages/Home';
 import { useGlassPointer } from './hooks/useGlassPointer';
 import { exitTween, routeEnter } from './lib/motion';
+import { playUiSound } from './lib/sound';
 
-// Route-level code splitting keeps the landing page light. Each chunk is tiny
-// and the route gem covers the few milliseconds it takes to fetch one.
-const Home = lazy(() => import('./pages/Home'));
+// Home is imported directly so it is already in the DOM the instant the opening
+// curtain starts to clear. Every other route stays lazy-loaded.
 const Emulator = lazy(() => import('./pages/Emulator'));
 const MoreInfo = lazy(() => import('./pages/MoreInfo'));
 const Downloads = lazy(() => import('./pages/Downloads'));
@@ -20,6 +23,10 @@ const Status = lazy(() => import('./pages/Status'));
 const About = lazy(() => import('./pages/About'));
 const Changelog = lazy(() => import('./pages/Changelog'));
 const NotFound = lazy(() => import('./pages/NotFound'));
+
+const INTRO_SEEN_KEY = 'aggems.intro.seen.v1';
+
+type IntroStage = 'none' | 'waiting' | 'revealing';
 
 function RouteLoading() {
   return (
@@ -34,6 +41,49 @@ function AppShell() {
   const location = useLocation();
   const reduceMotion = useReducedMotion();
   useGlassPointer();
+
+  // ── Startup opening ───────────────────────────────────────────────────────
+  // The opening runs once per tab session on the Home route, never on deep
+  // links and never when the visitor prefers reduced motion. Until the curtain
+  // starts to clear, the app itself is not mounted, so nothing animates or
+  // takes focus behind the overlay.
+  const [intro, setIntro] = useState<IntroStage>(() => {
+    if (location.pathname !== '/') return 'none';
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 'none';
+    try {
+      if (window.sessionStorage.getItem(INTRO_SEEN_KEY) === '1') return 'none';
+      window.sessionStorage.setItem(INTRO_SEEN_KEY, '1');
+    } catch {
+      // If session storage is blocked, the opening still plays normally.
+    }
+    return 'waiting';
+  });
+  const hadIntroRef = useRef(intro !== 'none');
+  const appVisible = intro !== 'waiting';
+
+  const revealIntro = useCallback(() => {
+    setIntro((current) => (current === 'waiting' ? 'revealing' : current));
+  }, []);
+  const finishIntro = useCallback(() => setIntro('none'), []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (intro !== 'none') root.dataset.intro = intro;
+    else delete root.dataset.intro;
+    return () => {
+      delete root.dataset.intro;
+    };
+  }, [intro]);
+
+  // Hand keyboard focus to the page once the opening has fully left.
+  useEffect(() => {
+    if (intro !== 'none' || !hadIntroRef.current) return;
+    hadIntroRef.current = false;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById('main-content')?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [intro]);
 
   // ── Route transition choreography ────────────────────────────────────────
   // `displayLocation` is the page currently on screen. When the real location
@@ -91,8 +141,8 @@ function AppShell() {
     setStage('in');
   };
 
-  // Scroll to the top and move keyboard focus to the new page, but not on the
-  // very first load (that would steal the browser's initial focus).
+  // Scroll to the top, move keyboard focus to the new page, and add a soft
+  // water-drop cue, but not on the very first load.
   useEffect(() => {
     if (!didMount.current) {
       didMount.current = true;
@@ -100,14 +150,16 @@ function AppShell() {
     }
     window.scrollTo(0, 0);
     document.getElementById('main-content')?.focus({ preventScroll: true });
+    playUiSound('open', { volume: 0.65 });
   }, [displayLocation.pathname]);
 
   return (
     <div className="app">
       <AmbientBackground />
-      <Header />
 
-      {gem && (
+      {appVisible && <Header />}
+
+      {appVisible && gem && (
         <motion.div
           key={gem.key}
           className="route-gem"
@@ -126,7 +178,7 @@ function AppShell() {
       )}
 
       <AnimatePresence onExitComplete={handleExitComplete}>
-        {stage === 'in' && (
+        {appVisible && stage === 'in' && (
           <motion.main
             id="main-content"
             className="route-main"
@@ -153,17 +205,21 @@ function AppShell() {
         )}
       </AnimatePresence>
 
-      <VersionRail />
+      {appVisible && <VersionRail />}
+
+      {intro !== 'none' && <StartupIntro onReveal={revealIntro} onFinish={finishIntro} />}
     </div>
   );
 }
 
 export default function App() {
   return (
-    <PrivacyProvider>
-      <MotionConfig reducedMotion="user">
-        <AppShell />
-      </MotionConfig>
-    </PrivacyProvider>
+    <SoundProvider>
+      <PrivacyProvider>
+        <MotionConfig reducedMotion="user">
+          <AppShell />
+        </MotionConfig>
+      </PrivacyProvider>
+    </SoundProvider>
   );
 }

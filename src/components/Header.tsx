@@ -19,6 +19,7 @@ import {
 import { GemMark } from './GemMark';
 import { XMark } from './XMark';
 import { usePrivacy } from './Privacy';
+import { SoundToggle } from './Sound';
 import { exitTween, springSnappy, springSoft } from '../lib/motion';
 
 interface NavItem {
@@ -139,6 +140,7 @@ export function Header() {
               </nav>
 
               <div className="site-header__actions">
+                <SoundToggle />
                 <Link to="/emulator" className="btn btn--primary btn--compact header-cta">
                   <Play size={13} strokeWidth={2.6} fill="currentColor" aria-hidden="true" />
                   <span>Play</span>
@@ -186,10 +188,13 @@ export function Header() {
                       );
                     })}
                   </div>
-                  <button type="button" className="mobile-menu__privacy" onClick={handlePrivacy}>
-                    <ShieldCheck size={15} aria-hidden="true" />
-                    Privacy choices
-                  </button>
+                  <div className="mobile-menu__utils">
+                    <SoundToggle variant="menu" />
+                    <button type="button" className="mobile-menu__utility" onClick={handlePrivacy}>
+                      <ShieldCheck size={15} aria-hidden="true" />
+                      <span>Privacy choices</span>
+                    </button>
+                  </div>
                 </motion.nav>
               )}
             </AnimatePresence>
