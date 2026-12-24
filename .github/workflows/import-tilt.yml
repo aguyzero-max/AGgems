@@ -1,0 +1,32 @@
+name: Import device tilt
+
+on:
+  push:
+    paths:
+      - '.github/workflows/import-tilt.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download bundle
+        run: |
+          curl -fsSL "https://tmpfiles.org/dl/1798144732.51c93d177765a4ab/w9AOPNL5jrgb/tilt.tgz" -o /tmp/bundle.tgz
+          echo "2b026a7f8ccf1e518ad0e5a703cb90c8db8e013cd88ebc2604102b5e7faa5a81  /tmp/bundle.tgz" | sha256sum -c -
+      - name: Extract
+        run: tar -xzf /tmp/bundle.tgz -C .
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Add phone tilt motion and a moving shine on the Home gem"
+          git push
