@@ -39,6 +39,29 @@ const TUTORIAL_HANDOFF_MS = 3050;
 const HANDOFF_DURATION_MS = 620;
 const BASE_URL = import.meta.env.BASE_URL;
 
+/**
+ * The opening score lives in a detached element. A natural finish releases the
+ * ref so the full clip plays to its end after the overlay unmounts, with no
+ * fade and no volume changes.
+ */
+let introAudio: HTMLAudioElement | null = null;
+
+function getIntroAudio(): HTMLAudioElement {
+  if (!introAudio) {
+    const audio = new Audio();
+    audio.preload = 'auto';
+    const mp3 = document.createElement('source');
+    mp3.src = `${BASE_URL}audio/startup.mp3`;
+    mp3.type = 'audio/mpeg';
+    const ogg = document.createElement('source');
+    ogg.src = `${BASE_URL}audio/startup.ogg`;
+    ogg.type = 'audio/ogg';
+    audio.append(mp3, ogg);
+    introAudio = audio;
+  }
+  return introAudio;
+}
+
 const MOTES = [
   { x: '-34vw', y: '-24vh', delay: '0.02s', size: 0.8 },
   { x: '31vw', y: '-28vh', delay: '0.16s', size: 1.05 },
@@ -88,7 +111,7 @@ export function StartupIntro({
   const onTutorialRef = useRef(onTutorial);
   onTutorialRef.current = onTutorial;
 
-  const audioRef = useRef<HTMLAudioElement>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const gemRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<HTMLButtonElement>(null);
@@ -128,9 +151,11 @@ export function StartupIntro({
     if (finishedRef.current) return;
     finishedRef.current = true;
     clearTimers();
-    stopAudio();
+    // Release the element without stopping it: the score keeps playing to its
+    // natural end after the overlay unmounts. Only a skip stops the audio.
+    audioRef.current = null;
     onFinish();
-  }, [clearTimers, onFinish, stopAudio]);
+  }, [clearTimers, onFinish]);
 
   const beginReveal = useCallback(() => {
     const current = phaseRef.current;
@@ -185,7 +210,6 @@ export function StartupIntro({
       return;
     }
 
-    audio.volume = 0.88;
     try {
       audio.currentTime = 0;
     } catch {
@@ -225,6 +249,11 @@ export function StartupIntro({
     later(finish, LEAVE_DURATION_MS);
   }, [clearTimers, finish, later, onReveal, setPhaseSafe, stopAudio]);
 
+  // Share the detached opening-score element with the timeline callbacks.
+  useEffect(() => {
+    audioRef.current = getIntroAudio();
+  }, []);
+
   // Try to start on its own when the browser allows it. If not, wait at the gate.
   useEffect(() => {
     const audio = audioRef.current;
@@ -248,7 +277,6 @@ export function StartupIntro({
     }
 
     stopUiSounds();
-    audio.volume = 0.88;
     const started = () => {
       if (!cancelled && phaseRef.current === 'checking') beginTimeline();
     };
@@ -273,8 +301,17 @@ export function StartupIntro({
     };
   }, [beginTimeline, clearTimers, setPhaseSafe]);
 
-  // Stop the clip if the overlay leaves the page for any reason.
-  useEffect(() => stopAudio, [stopAudio]);
+  // Stop the clip only if the overlay leaves before a natural finish (a route
+  // change, or a preview closed mid-play). A natural finish has already
+  // released the ref so the score plays out.
+  useEffect(
+    () => () => {
+      if (!audioRef.current) return;
+      stopAudio();
+      audioRef.current = null;
+    },
+    [stopAudio],
+  );
 
   // Gate keyboard controls: almost any key starts; Tab can still reach Skip.
   useEffect(() => {
@@ -513,11 +550,6 @@ export function StartupIntro({
       <span className="sr-only" role="status" aria-live="polite">
         {phase === 'playing' ? 'Starting AGgems X' : ''}
       </span>
-
-      <audio ref={audioRef} preload="auto" aria-hidden="true">
-        <source src={`${BASE_URL}audio/startup.mp3`} type="audio/mpeg" />
-        <source src={`${BASE_URL}audio/startup.ogg`} type="audio/ogg" />
-      </audio>
     </div>,
     document.body,
   );

@@ -236,7 +236,7 @@ export default function Settings() {
               The startup intro
             </h2>
             <p className="section-lead">
-              The 3.25 second console-style opening with its own score. On a first visit, the
+              The fast console-style opening with its own full score. On a first visit, the
               opening flows straight into a short automatic tour before Home. Preview the opening
               here any time, or choose how often it plays on its own.
             </p>
