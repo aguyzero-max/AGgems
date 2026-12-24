@@ -20,7 +20,7 @@ jobs:
 
       - name: Download update
         run: |
-          curl -fsSL "https://tmpfiles.org/dl/wIAPmiR63uW4/aggems-tutorial.tgz" -o /tmp/aggems-tutorial.tgz
+          curl -fsSL --retry 3 "https://tmpfiles.org/dl/1798102715.733b6ce70939ad14/wIAPmiR63uW4/aggems-tutorial.tgz" -o /tmp/aggems-tutorial.tgz
           echo "3e2744bc466d015faeb0fedcef4d01d9c34383e07eda7d75594a70d1e6360189  /tmp/aggems-tutorial.tgz" | sha256sum -c -
 
       - name: Apply files
