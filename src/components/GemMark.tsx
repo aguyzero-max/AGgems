@@ -111,7 +111,9 @@ const GEOMETRY: Record<GemShapeId, GemGeometry> = {
  *  - `.gem__sheen` sweeps across every few seconds.
  *  - `.gem__caustic` drifts inside the pavilion.
  *  - `.gem__star` twinkles on the large hero mark.
- * All three are disabled for `prefers-reduced-motion`.
+ *  - `.gem__glint` slides across the facets on the Home hero when a phone
+ *    tilts (see tilt.css); it is hidden everywhere else.
+ * All three auto animations are disabled for `prefers-reduced-motion`.
  *
  * Gradient ids are namespaced per instance with useId(), because the same page
  * can show several gems at once.
@@ -216,6 +218,12 @@ export function GemMark({
             <stop offset="0.45" stopColor="#9dffdc" stopOpacity="0.26" />
             <stop offset="1" stopColor="#49efb5" stopOpacity="0" />
           </radialGradient>
+          <radialGradient id={`${uid}-glint`} cx="0.5" cy="0.5" r="0.5">
+            <stop stopColor="#ffffff" stopOpacity="0.95" />
+            <stop offset="0.34" stopColor="#e6fff5" stopOpacity="0.56" />
+            <stop offset="0.68" stopColor="#8fffd4" stopOpacity="0.18" />
+            <stop offset="1" stopColor="#4af0b4" stopOpacity="0" />
+          </radialGradient>
           <radialGradient id={`${uid}-shadow`} cx="0.5" cy="0.5" r="0.5">
             <stop stopColor="#2ff0ad" stopOpacity="0.55" />
             <stop offset="1" stopColor="#1ad495" stopOpacity="0" />
@@ -281,6 +289,10 @@ export function GemMark({
           </g>
           <g className="gem__sheen gem__sheen--late">
             <rect x="-74" y="-30" width="22" height="300" fill={url('sheen')} transform="rotate(20 120 120)" />
+          </g>
+          {/* Device tilt glint. Hidden unless the Home hero enables it in tilt.css. */}
+          <g className="gem__glint">
+            <circle cx="120" cy="120" r="88" fill={url('glint')} />
           </g>
         </g>
 

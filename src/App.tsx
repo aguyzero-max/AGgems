@@ -11,6 +11,7 @@ import { TutorialSequence } from './components/TutorialSequence';
 import { GemMark } from './components/GemMark';
 import Home from './pages/Home';
 import { useGlassPointer } from './hooks/useGlassPointer';
+import { useDeviceTilt } from './hooks/useDeviceTilt';
 import { exitTween, routeEnter } from './lib/motion';
 import { playUiSound } from './lib/sound';
 import {
@@ -55,6 +56,9 @@ function AppShell() {
   const enterBlur = quality === 'high' ? 'blur(8px)' : quality === 'balanced' ? 'blur(4px)' : 'none';
   const exitBlur = quality === 'high' ? 'blur(5px)' : quality === 'balanced' ? 'blur(2px)' : 'none';
   useGlassPointer();
+  // Phone gyroscope tilt on every page except the emulator. Off for reduced
+  // motion and the Low performance level.
+  useDeviceTilt(location.pathname !== '/emulator' && quality !== 'low');
 
   // ── Startup opening ───────────────────────────────────────────────────────
   // By default the opening runs once per tab session on the Home route. When

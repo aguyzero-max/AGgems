@@ -86,6 +86,7 @@ src/
     sound.ts                   Lazy UI SFX player, organic pack, sound preference
   hooks/
     useGlassPointer.ts         One delegated pointer listener → --mx/--my on [data-glass]
+    useDeviceTilt.ts           Mobile gyroscope tilt → --tilt-x/--tilt-y + html[data-tilt]
     useModalFocus.ts           Focus trap, initial focus, restore, Escape, scroll lock
     useStatusMonitor.ts        Real timed probes for the Status page
   components/
@@ -118,6 +119,7 @@ src/
     status.css                 Status hero, orbits, service cards
     settings.css               Theme overrides, Settings page, touch controller, BIOS UI, drawer
     responsive.css             Breakpoints, touch degradation, short screens, reduced motion
+    tilt.css                   Gyroscope tilt parallax, hero stage turn, Home gem glint
     performance.css            High / Balanced / Low effect levels (blur, particles, motion)
 ```
 
@@ -201,6 +203,18 @@ Settings → Performance → **Effect level** (`perfMode` in `settings.ts`) lets
 - `AmbientBackground.tsx` reads the same resolved level for its canvas: Low does not create a loop at all, Balanced lowers the mote count and DPR and ignores pointer movement, High is unchanged.
 - `App.tsx` softens the route blur on Balanced, removes it on Low, and skips the route bridge gem on Low. `MotionConfig` uses `reducedMotion="always"` on Low so Motion springs become instant.
 - The operating-system reduced-motion setting still applies at every level. The opening timeline and audio are unchanged on every level; Low only hides the heavy layers (tunnel, waves, motes, flash) and keeps the crystal, wordmark and audio.
+
+---
+
+## Device tilt (mobile gyroscope)
+
+On touch devices that report orientation data, tilting the phone moves the page a little and makes the Home gem shine in different areas. It runs on every page except `/emulator`, where the game needs a still screen.
+
+- `src/hooks/useDeviceTilt.ts` listens to `deviceorientation` and writes `--tilt-x` (left / right) and `--tilt-y` (forward / back), each in `-1..1`, to `<html>`. It also sets `html[data-tilt="on"]` once valid readings arrive. The first reading is the neutral hold angle; a ±24° change is full tilt. The axes are adjusted for landscape rotation, the values ease toward the target in a short animation-frame loop that stops once they settle, and the neutral angle resets when the visitor returns to the tab.
+- It is off on desktop and non-touch devices (no `data-tilt` attribute, no listeners), off when `prefers-reduced-motion: reduce` is set, and off on the Settings Low performance level (`App.tsx` passes `enabled`). Nothing changes if orientation events never arrive.
+- iOS 13+ needs motion permission from a real tap. The hook asks on the first tap of the page once per browser session (`sessionStorage['aggems.tilt.granted.v1']`); if the visitor declines, the site behaves exactly as before. Android and other browsers need no permission.
+- `src/styles/tilt.css` holds every visual rule behind `html[data-tilt="on"]`: page content drifts a few pixels (`translate` on `.route-main`), the ambient orbs, grid and rays shift the other way for depth, glass glare (`--mx`/`--my`) follows the tilt, and the Home gem stage turns slightly in 3D (`rotateX`/`rotateY`).
+- `gem__glint` in `GemMark.tsx` is a soft radial highlight clipped to the gem outline. It is hidden on every gem except the Home hero, where `tilt.css` slides it across the facets with the tilt values.
 
 ---
 

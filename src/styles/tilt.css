@@ -1,0 +1,91 @@
+/* ════════════════════════════════════════════════════════════════════════════
+   DEVICE TILT
+   Mobile gyroscope motion, driven by useDeviceTilt (src/hooks/useDeviceTilt.ts).
+
+   <html data-tilt="on"> is set only while a touch device reports orientation
+   and the current page is not the emulator. Two variables hold the tilt:
+
+     --tilt-x   left / right, -1..1
+     --tilt-y   forward / back, -1..1
+
+   Everything here is opt-in behind html[data-tilt="on"], so desktop browsers
+   and non-touch devices keep the exact current look. Values are also cleared
+   for reduced motion and the Low performance level.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --tilt-x: 0;
+  --tilt-y: 0;
+}
+
+/* Page content drifts a few pixels against the background as the phone moves. */
+html[data-tilt="on"] .route-main {
+  translate: calc(var(--tilt-x) * 6px) calc(var(--tilt-y) * 5px);
+}
+
+/* Background light moves the other way for depth. The pointer pan is kept. */
+html[data-tilt="on"] .ambient__orb {
+  transform: translate3d(
+    calc(var(--px) * -26px - var(--tilt-x) * 26px),
+    calc(var(--py) * -16px - var(--tilt-y) * 18px),
+    0
+  );
+  transition: transform 0.25s linear;
+}
+
+html[data-tilt="on"] .ambient__grid {
+  translate: calc(var(--tilt-x) * -14px) calc(var(--tilt-y) * -10px);
+}
+
+html[data-tilt="on"] .ambient__rays {
+  translate: calc(var(--tilt-x) * 18px) 0;
+}
+
+/* Home gem stage drifts with the tilt, and the gem itself turns slightly in 3D
+   so its facets catch the light from a different side. The stage uses the
+   individual `translate` property because Motion owns its inline transform. */
+html[data-tilt="on"] .hero__stage {
+  translate: calc(var(--tilt-x) * 10px) calc(var(--tilt-y) * 8px);
+}
+
+html[data-tilt="on"] .hero__stage .gem {
+  transform: perspective(760px)
+    rotateX(calc(var(--tilt-y) * -8deg))
+    rotateY(calc(var(--tilt-x) * 9deg));
+}
+
+/* The glass glare follows the tilt like a real reflection. */
+html[data-tilt="on"] .glass--refract {
+  --mx: calc(50% + var(--tilt-x) * 42%);
+  --my: calc(34% + var(--tilt-y) * 36%);
+}
+
+/* Home gem: a bright glint slides across the facets, clipped to the stone. */
+.gem__glint {
+  display: none;
+  pointer-events: none;
+}
+
+html[data-tilt="on"] .hero__gem .gem__glint {
+  display: block;
+  transform: translate(
+    calc(-44px + var(--tilt-x) * 96px),
+    calc(-50px + var(--tilt-y) * 86px)
+  );
+}
+
+/* Keep the tilt effects still for visitors who prefer reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-tilt="on"] .route-main,
+  html[data-tilt="on"] .ambient__orb,
+  html[data-tilt="on"] .ambient__grid,
+  html[data-tilt="on"] .ambient__rays,
+  html[data-tilt="on"] .hero__stage {
+    translate: none;
+    transform: none;
+  }
+
+  html[data-tilt="on"] .hero__stage .gem {
+    transform: none;
+  }
+}
