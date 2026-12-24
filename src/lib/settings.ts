@@ -15,6 +15,9 @@ export type TouchControlsMode = 'auto' | 'always' | 'off';
 export type PadSize = 'compact' | 'medium' | 'large';
 export type PadStyle = 'glass' | 'solid' | 'outline';
 export type PadHand = 'right' | 'left';
+/** Visual effect level. Auto picks a level from the device. */
+export type QualityMode = 'auto' | 'high' | 'balanced' | 'low';
+export type ResolvedQuality = 'high' | 'balanced' | 'low';
 
 export interface AppSettings {
   siteColor: SiteColorId;
@@ -28,6 +31,8 @@ export interface AppSettings {
   padHand: PadHand;
   padOpacity: number;
   padHaptics: boolean;
+  /** How much visual effect the site draws. */
+  perfMode: QualityMode;
 }
 
 export interface SiteColorOption {
@@ -104,6 +109,35 @@ export const GEM_SHAPES: GemShapeOption[] = [
   { id: 'prism', name: 'Prism', blurb: 'Hexagonal stone with a central table.' },
 ];
 
+export interface QualityOption {
+  id: QualityMode;
+  name: string;
+  blurb: string;
+}
+
+export const QUALITY_OPTIONS: QualityOption[] = [
+  {
+    id: 'auto',
+    name: 'Auto',
+    blurb: 'Picks a level for this device. Phones and tablets get Balanced; fast computers get High.',
+  },
+  {
+    id: 'high',
+    name: 'High',
+    blurb: 'Every effect: full particles, glass blur, and looping motion.',
+  },
+  {
+    id: 'balanced',
+    name: 'Balanced',
+    blurb: 'Fewer particles and lighter blur. Keeps the full look.',
+  },
+  {
+    id: 'low',
+    name: 'Low',
+    blurb: 'For slow devices: static background, no glass blur, and no looping motion.',
+  },
+];
+
 export const DEFAULT_SETTINGS: AppSettings = {
   siteColor: 'emerald',
   gemShape: 'classic',
@@ -114,6 +148,42 @@ export const DEFAULT_SETTINGS: AppSettings = {
   padHand: 'right',
   padOpacity: 0.92,
   padHaptics: true,
+  perfMode: 'auto',
+};
+
+/**
+ * Estimate a level for this device from simple, widely supported hints:
+ * save-data, memory, CPU cores, touch input and screen size. Used only by
+ * Auto. An explicit High, Balanced or Low choice is always respected.
+ */
+export function detectDeviceQuality(): ResolvedQuality {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return 'high';
+  const nav = navigator as Navigator & {
+    deviceMemory?: number;
+    connection?: { saveData?: boolean };
+  };
+  const cores = typeof nav.hardwareConcurrency === 'number' ? nav.hardwareConcurrency : 8;
+  const memory = typeof nav.deviceMemory === 'number' ? nav.deviceMemory : 8;
+  const saveData = nav.connection?.saveData === true;
+  const coarse = window.matchMedia('(pointer: coarse)').matches;
+  const small =
+    Math.min(window.innerWidth, window.innerHeight) < 820 || window.innerWidth < 1024;
+
+  if (saveData || cores <= 2 || memory <= 2) return 'low';
+  if (coarse || small || cores <= 4) return 'balanced';
+  return 'high';
+}
+
+/** Turn a setting value into the level that is actually drawn. */
+export function resolveQuality(mode: QualityMode): ResolvedQuality {
+  return mode === 'auto' ? detectDeviceQuality() : mode;
+}
+
+/** Short label for the active level, used in Settings. */
+export const QUALITY_LABELS: Record<ResolvedQuality, string> = {
+  high: 'High',
+  balanced: 'Balanced',
+  low: 'Low',
 };
 
 export const SETTINGS_STORAGE_KEY = 'aggems.settings.v1';
@@ -177,6 +247,13 @@ function sanitize(raw: unknown): AppSettings {
     padOpacity,
     padHaptics:
       typeof input.padHaptics === 'boolean' ? input.padHaptics : DEFAULT_SETTINGS.padHaptics,
+    perfMode:
+      input.perfMode === 'auto' ||
+      input.perfMode === 'high' ||
+      input.perfMode === 'balanced' ||
+      input.perfMode === 'low'
+        ? input.perfMode
+        : DEFAULT_SETTINGS.perfMode,
   };
 }
 
@@ -198,6 +275,8 @@ export function applyAppearance(settings: AppSettings) {
   const root = document.documentElement;
   root.dataset.siteColor = settings.siteColor;
   root.dataset.gemShape = settings.gemShape;
+  root.dataset.quality = resolveQuality(settings.perfMode);
+  root.dataset.qualityMode = settings.perfMode;
 }
 
 function emit() {

@@ -680,6 +680,23 @@ html[data-intro="preview"] .skip-link {
   padding-top: 2px;
 }
 
+.settings-quality {
+  flex: none;
+}
+
+.settings-quality .seg {
+  max-width: 100%;
+}
+
+.settings-quality__note {
+  max-width: 720px;
+}
+
+.set-field__help strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+
 .setting-row + .setting-row {
   border-top: 1px solid var(--line);
 }

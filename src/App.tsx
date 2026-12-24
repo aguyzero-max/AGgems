@@ -13,7 +13,13 @@ import Home from './pages/Home';
 import { useGlassPointer } from './hooks/useGlassPointer';
 import { exitTween, routeEnter } from './lib/motion';
 import { playUiSound } from './lib/sound';
-import { getSettings, hasSeenTutorial, markTutorialSeen } from './lib/settings';
+import {
+  getSettings,
+  hasSeenTutorial,
+  markTutorialSeen,
+  resolveQuality,
+  useSettings,
+} from './lib/settings';
 
 // Home is imported directly so it is already in the DOM the instant the opening
 // curtain starts to clear. Every other route stays lazy-loaded.
@@ -44,6 +50,10 @@ function RouteLoading() {
 function AppShell() {
   const location = useLocation();
   const reduceMotion = useReducedMotion();
+  const quality = resolveQuality(useSettings().perfMode);
+  // Lower levels soften the route blur; Low removes it and skips the bridge gem.
+  const enterBlur = quality === 'high' ? 'blur(8px)' : quality === 'balanced' ? 'blur(4px)' : 'none';
+  const exitBlur = quality === 'high' ? 'blur(5px)' : quality === 'balanced' ? 'blur(2px)' : 'none';
   useGlassPointer();
 
   // ── Startup opening ───────────────────────────────────────────────────────
@@ -174,7 +184,7 @@ function AppShell() {
       firstPath.current = '';
       return;
     }
-    if (reduceMotion) {
+    if (reduceMotion || quality === 'low') {
       setGem(null);
       return;
     }
@@ -184,7 +194,7 @@ function AppShell() {
     return () => {
       if (gemTimer.current) window.clearTimeout(gemTimer.current);
     };
-  }, [location.pathname, reduceMotion]);
+  }, [location.pathname, reduceMotion, quality]);
 
   // After the old page has finished exiting, swap in the latest location and
   // let the new page enter.
@@ -236,9 +246,9 @@ function AppShell() {
             className="route-main"
             tabIndex={-1}
             key={displayLocation.pathname}
-            initial={{ opacity: 0, y: 16, filter: 'blur(8px)' }}
+            initial={{ opacity: 0, y: 16, filter: enterBlur }}
             animate={{ opacity: 1, y: 0, filter: 'blur(0px)', transition: routeEnter }}
-            exit={{ opacity: 0, y: -10, filter: 'blur(5px)', transition: exitTween }}
+            exit={{ opacity: 0, y: -10, filter: exitBlur, transition: exitTween }}
           >
             <Suspense fallback={<RouteLoading />}>
               <Routes location={displayLocation}>
@@ -276,10 +286,11 @@ function AppShell() {
 }
 
 export default function App() {
+  const quality = resolveQuality(useSettings().perfMode);
   return (
     <SoundProvider>
       <PrivacyProvider>
-        <MotionConfig reducedMotion="user">
+        <MotionConfig reducedMotion={quality === 'low' ? 'always' : 'user'}>
           <AppShell />
         </MotionConfig>
       </PrivacyProvider>

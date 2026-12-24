@@ -2,7 +2,7 @@
 
 **Version 11.0.0 — Made by AGuyProductions**
 
-A complete rebuild of the original AGgems site as a production-ready, single-page, multi-console emulator, hosted on GitHub Pages at **[aguyzero-max.github.io/AGgems](https://aguyzero-max.github.io/AGgems/)** from the public repository **[aguyzero-max/AGgems](https://github.com/aguyzero-max/AGgems)**. The green gem identity stays; the material, motion and architecture are new. Built with **Vite 8 + React 19 + TypeScript + Motion (motion/react) + Tailwind CSS v4 utilities + hand-written CSS layers**, with **EmulatorJS** embedded in an isolated same-origin iframe. Menu sounds come from **UI SFX (`uisfx`)** and a short console-style opening uses the supplied startup clip. A Settings page lets each visitor recolor the site, reshape the gem, control the opening, store region BIOS files, and customize an AGgems touch controller that replaces EmulatorJS's mobile buttons.
+A complete rebuild of the original AGgems site as a production-ready, single-page, multi-console emulator, hosted on GitHub Pages at **[aguyzero-max.github.io/AGgems](https://aguyzero-max.github.io/AGgems/)** from the public repository **[aguyzero-max/AGgems](https://github.com/aguyzero-max/AGgems)**. The green gem identity stays; the material, motion and architecture are new. Built with **Vite 8 + React 19 + TypeScript + Motion (motion/react) + Tailwind CSS v4 utilities + hand-written CSS layers**, with **EmulatorJS** embedded in an isolated same-origin iframe. Menu sounds come from **UI SFX (`uisfx`)** and a short console-style opening uses the supplied startup clip. A Settings page lets each visitor recolor the site, reshape the gem, pick a performance level for their device, control the opening, store region BIOS files, and customize an AGgems touch controller that replaces EmulatorJS's mobile buttons.
 
 > Your ROMs never leave your device. Files are read in the browser, passed to the player iframe as `File` objects, and turned into blob URLs inside that frame only.
 
@@ -37,7 +37,7 @@ No `.env` file is required. Optional: `VITE_ENABLE_ANALYTICS=true` lets a dev bu
 | ------------- | ----------- | --------------------------------------------------------------------- |
 | `/`           | Home        | Gem hero, wordmark, tagline, seven-action glass grid, ambient field; startup opening on first load |
 | `/emulator`   | Emulator    | Immersive header-less library, search, family filters, player overlay |
-| `/settings`   | Settings    | Site color, gem shape, opening toggle + preview, shared touch-control options, BIOS library |
+| `/settings`   | Settings    | Site color, gem shape, performance level, opening toggle + preview, shared touch-control options, BIOS library |
 | `/more-info`  | More Info   | ROM education, legal tone, Nintendo/Sega/Atari/Other accordions        |
 | `/downloads`  | Download ROMs | Legal sources and a homebrew-first guide                             |
 | `/netplay`    | Netplay Demo | Honest preview of the room UI; nothing connects or sends data yet     |
@@ -81,7 +81,7 @@ src/
   lib/
     motion.ts                  Spring/tween tokens + shared variants
     emulator.ts                Parent/frame message constants + payload types
-    settings.ts                Shared settings store, themes, gem shapes, touch options
+    settings.ts                Shared settings store, themes, gem shapes, touch options, performance level
     biosStore.ts               IndexedDB BIOS library + active region map + hooks
     sound.ts                   Lazy UI SFX player, organic pack, sound preference
   hooks/
@@ -118,6 +118,7 @@ src/
     status.css                 Status hero, orbits, service cards
     settings.css               Theme overrides, Settings page, touch controller, BIOS UI, drawer
     responsive.css             Breakpoints, touch degradation, short screens, reduced motion
+    performance.css            High / Balanced / Low effect levels (blur, particles, motion)
 ```
 
 Route chunks are lazy-loaded (`React.lazy` + `Suspense`), so the home page ships only React, Motion, the shared icons and the Home chunk. `vite.config.ts` splits `react`, `motion` and `lucide-react` into stable vendor chunks.
@@ -181,6 +182,25 @@ The supplied `startup.wav` (6.79 s, 44.1 kHz stereo float) is encoded in full, u
 - The overlay is portaled to `<body>` at `z-index: 120`, above the privacy banner (`80`), dialogs (`84`) and skip link. The tour sits at `z-index: 119`, under the opening during the handoff. The skip link is hidden while `html[data-intro]` is set. Focus moves to the gate button, then to the main content when the overlay leaves.
 - If a visitor has sound off, the visual sequence runs by itself from 0 s with no gate and no audio. If the clip file cannot play, the visuals still run on their fallback timer.
 - The worker precaches both audio files and serves `/audio/*` cache-first, so the opening sound and page work offline after the first visit.
+
+---
+
+## Performance settings
+
+Settings → Performance → **Effect level** (`perfMode` in `settings.ts`) lets each visitor pick how much visual effect the site draws. The glass look, gem, colors and layout stay the same at every level; only the cost of drawing them changes.
+
+| Level         | Background canvas                         | Glass blur                      | Motion and extras                                             |
+| ------------- | ----------------------------------------- | ------------------------------- | ------------------------------------------------------------- |
+| **Auto**      | Picks a level for the device (see below)  | —                               | —                                                             |
+| **High**      | Full motes, DPR up to 1.5, pointer sway   | 22 px / 28 px strong            | Every loop and transition runs                                 |
+| **Balanced**  | About half the motes, DPR 1, no sway      | 14 px / 18 px strong            | Loops run; two of four ambient flakes hidden                  |
+| **Low**       | Canvas off; still aurora orbs, no flakes  | None (opaque glass fill)        | No looping or entrance animation, no route gem, lighter opening |
+
+- The active level is written to `html[data-quality]` by `applyAppearance()`, so CSS can react without a React re-render. `performance.css` is loaded last and overrides the glass and responsive rules. A small Settings note shows the level that is active now.
+- `resolveQuality(mode)` turns the setting into the drawn level. On **Auto** it checks `navigator.connection.saveData`, CPU cores (`hardwareConcurrency`), memory (`deviceMemory`), touch input (`pointer: coarse`) and screen size: save-data, 2 cores or less, or 2 GB or less gives **Low**; touch input, a small screen or 4 cores or less gives **Balanced**; everything else gets **High**.
+- `AmbientBackground.tsx` reads the same resolved level for its canvas: Low does not create a loop at all, Balanced lowers the mote count and DPR and ignores pointer movement, High is unchanged.
+- `App.tsx` softens the route blur on Balanced, removes it on Low, and skips the route bridge gem on Low. `MotionConfig` uses `reducedMotion="always"` on Low so Motion springs become instant.
+- The operating-system reduced-motion setting still applies at every level. The opening timeline and audio are unchanged on every level; Low only hides the heavy layers (tunnel, waves, motes, flash) and keeps the crystal, wordmark and audio.
 
 ---
 
@@ -323,7 +343,7 @@ The app is fully static; there is no API, database or server runtime. It is buil
 - Semantic landmarks, skip link (`Skip to content` → `#main-content`), visible focus rings, `aria-current` on active nav items, `aria-live` for status/result text and player state, labelled icon buttons, and reduced-motion support at both the Motion and CSS levels.
 - Dialogs (ROM drop, privacy preferences) use the shared `useModalFocus` hook: initial focus on the heading, Tab wrap inside the dialog, Escape and backdrop click to close, focus returned to the trigger, and body scroll lock.
 - On `/emulator`, pressing `/` anywhere outside an input focuses the search field. Filter chips expose `aria-pressed`. The console list and accordions are real buttons, so Enter/Space work.
-- Touch targets are at least 40 px, mobile layouts are single-column, the header collapses to a menu below 900 px, ambient effects degrade on touch and narrow screens, and short landscape phones get a compact hero.
+- Touch targets are at least 40 px, mobile layouts are single-column, the header collapses to a menu below 900 px, ambient effects degrade on touch and narrow screens, and short landscape phones get a compact hero. The Settings page also offers High, Balanced and Low effect levels, and Auto picks Balanced for phones and tablets and Low for save-data or low-memory devices.
 - The AGgems touch controller uses real buttons with labels, pointer capture so drags do not stick, the same options in Settings and the in-game drawer, and only the controls each console has (for example NES: D-pad, A/B, Select/Start; N64: stick, D-pad, C buttons, A/B, L/R/Z, Start). MS-DOS shows a keyboard notice instead of buttons. Reduced-motion visitors skip the settings preview float and transitions.
 - There is no light theme; `color-scheme: dark` and dark `theme-color` are declared, with dark-only being an explicit design decision.
 

@@ -1,0 +1,124 @@
+/* ════════════════════════════════════════════════════════════════════════════
+   PERFORMANCE LEVELS
+   Loaded last so it wins over the base glass, chrome and responsive rules.
+
+   html[data-quality] is set from Settings (see applyAppearance in
+   src/lib/settings.ts):
+     high      every effect at full strength (the original look)
+     balanced  fewer particles, lighter blur, no pointer parallax
+     low       still background, no glass blur, no looping motion
+
+   The visual identity (emerald glass, gem, light, layout) stays the same at
+   every level. Only the cost of drawing it changes.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/* ── Balanced ─────────────────────────────────────────────────────────────── */
+
+html[data-quality="balanced"] .glass {
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  backdrop-filter: blur(14px) saturate(135%);
+}
+
+html[data-quality="balanced"] .glass--strong,
+html[data-quality="balanced"] .privacy-banner,
+html[data-quality="balanced"] .privacy-modal,
+html[data-quality="balanced"] .rom-dialog,
+html[data-quality="balanced"] .mobile-menu {
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+}
+
+html[data-quality="balanced"] .ambient__shard--3,
+html[data-quality="balanced"] .ambient__shard--4 {
+  display: none;
+}
+
+/* ── Low ──────────────────────────────────────────────────────────────────── */
+
+/* No glass blur anywhere. Panels fall back to an opaque fill so text keeps
+   its contrast over the still background. */
+html[data-quality="low"] *,
+html[data-quality="low"] *::before,
+html[data-quality="low"] *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html[data-quality="low"] .glass {
+  background: linear-gradient(148deg, rgba(16, 36, 29, 0.95), rgba(8, 20, 15, 0.95));
+}
+
+html[data-quality="low"] .glass--strong {
+  background: linear-gradient(148deg, rgba(18, 40, 32, 0.97), rgba(7, 18, 14, 0.97));
+}
+
+/* Still background: keep the aurora orbs as static light, drop the canvas,
+   flakes, rays, grid and noise image. */
+html[data-quality="low"] .ambient__canvas,
+html[data-quality="low"] .ambient__shard,
+html[data-quality="low"] .ambient__rays,
+html[data-quality="low"] .ambient__grid,
+html[data-quality="low"] .ambient__noise {
+  display: none;
+}
+
+html[data-quality="low"] .ambient__orb {
+  transform: none;
+  transition: none;
+  will-change: auto;
+}
+
+html[data-quality="low"] .ambient__orb span {
+  animation: none;
+}
+
+/* No looping or entrance motion. Feedback stays immediate. */
+html[data-quality="low"] *,
+html[data-quality="low"] *::before,
+html[data-quality="low"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-quality="low"] .gem__sheen {
+  display: none;
+}
+
+html[data-quality="low"] .gem__caustic {
+  opacity: 0.66;
+  animation: none;
+  transform: none;
+}
+
+html[data-quality="low"] .gem__star {
+  animation: none;
+}
+
+html[data-quality="low"] .route-gem {
+  display: none;
+}
+
+/* Opening: keep the crystal, wordmark and audio timeline, drop the heavy
+   layers (tunnel, waves, motes, flash) and keep the start button sharp. */
+html[data-quality="low"] .intro__tunnel,
+html[data-quality="low"] .intro__waves,
+html[data-quality="low"] .intro__mote,
+html[data-quality="low"] .intro__sheen,
+html[data-quality="low"] .intro__flash {
+  display: none;
+}
+
+html[data-quality="low"] .intro__start {
+  background: rgba(6, 20, 15, 0.94);
+}
+
+/* Tour: still aurora, no scanlines. */
+html[data-quality="low"] .tutorial__aurora {
+  animation: none;
+}
+
+html[data-quality="low"] .tutorial__scanlines {
+  display: none;
+}

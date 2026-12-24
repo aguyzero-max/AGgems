@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { resolveQuality, useSettings } from '../lib/settings';
 
 interface Mote {
   x: number;
@@ -46,6 +47,9 @@ function makeMotes(count: number): Mote[] {
  * Performance notes
  * ─────────────────
  *  • DPR is capped at 1.5 and the mote count drops on small screens.
+ *  • The performance level controls the load: High keeps everything,
+ *    Balanced uses fewer motes at DPR 1 with no pointer parallax, and Low
+ *    paints a still background with no canvas at all.
  *  • The loop pauses when the tab is hidden and never starts for users who
  *    prefer reduced motion (a single static frame is painted instead).
  *  • Pointer input only changes target values. The canvas eases toward them,
@@ -55,11 +59,15 @@ function makeMotes(count: number): Mote[] {
 export function AmbientBackground() {
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const settings = useSettings();
+  const quality = resolveQuality(settings.perfMode);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const root = rootRef.current;
     if (!canvas || !root) return;
+    // Low: the canvas is hidden by CSS and nothing runs.
+    if (quality === 'low') return;
     const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
 
@@ -83,11 +91,22 @@ export function AmbientBackground() {
     const resize = () => {
       width = window.innerWidth;
       height = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      dpr = Math.min(window.devicePixelRatio || 1, quality === 'high' ? 1.5 : 1);
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = width < 640 ? 11 : width < 1100 ? 18 : 26;
+      const count =
+        quality === 'balanced'
+          ? width < 640
+            ? 6
+            : width < 1100
+              ? 10
+              : 14
+          : width < 640
+            ? 11
+            : width < 1100
+              ? 18
+              : 26;
       motes = makeMotes(count);
       if (reduced) draw(0);
     };
@@ -167,6 +186,8 @@ export function AmbientBackground() {
 
     const onPointerMove = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return;
+      // Pointer parallax is reserved for High to keep Balanced light.
+      if (quality !== 'high') return;
       targetX = (event.clientX / width - 0.5) * 2;
       targetY = (event.clientY / height - 0.5) * 2;
 
@@ -214,7 +235,7 @@ export function AmbientBackground() {
       document.removeEventListener('visibilitychange', onVisibility);
       reducedQuery.removeEventListener('change', onReducedChange);
     };
-  }, []);
+  }, [quality]);
 
   return (
     <div className="ambient" ref={rootRef} aria-hidden="true">

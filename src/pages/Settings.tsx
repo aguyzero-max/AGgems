@@ -17,8 +17,11 @@ import { fadeUp } from '../lib/motion';
 import { padLayoutFor } from '../data/gamepadLayouts';
 import {
   GEM_SHAPES,
+  QUALITY_LABELS,
+  QUALITY_OPTIONS,
   SITE_COLORS,
   resetSettings,
+  resolveQuality,
   setSettings,
   useSettings,
 } from '../lib/settings';
@@ -41,6 +44,9 @@ export default function Settings() {
 
   const colorOption = SITE_COLORS.find((item) => item.id === settings.siteColor) ?? SITE_COLORS[0];
   const shapeOption = GEM_SHAPES.find((item) => item.id === settings.gemShape) ?? GEM_SHAPES[0];
+  const qualityOption =
+    QUALITY_OPTIONS.find((item) => item.id === settings.perfMode) ?? QUALITY_OPTIONS[0];
+  const activeQuality = resolveQuality(settings.perfMode);
 
   const closePreview = useCallback(() => {
     setPreviewOpen(false);
@@ -70,11 +76,12 @@ export default function Settings() {
               Make it <span className="text-glow">yours.</span>
             </>
           }
-          lead="Pick a site color, reshape the gem, choose how the opening behaves, tune the touch controls, and keep BIOS files for the systems that need them. Everything saves in this browser."
+          lead="Pick a site color, reshape the gem, tune performance for your device, choose how the opening behaves, tune the touch controls, and keep BIOS files for the systems that need them. Everything saves in this browser."
         />
 
         <motion.nav className="settings-jumps" aria-label="Settings sections" variants={fadeUp}>
           <a href="#appearance">Appearance</a>
+          <a href="#performance">Performance</a>
           <a href="#startup">Opening</a>
           <a href="#controls">Touch controls</a>
           <a href="#bios">BIOS library</a>
@@ -219,6 +226,73 @@ export default function Settings() {
           </div>
         </motion.section>
 
+        {/* ── Performance ────────────────────────────────────────────────── */}
+        <motion.section
+          id="performance"
+          className="settings-section glass glass--refract"
+          data-glass
+          variants={fadeUp}
+          aria-labelledby="settings-performance-title"
+        >
+          <header className="settings-section__head">
+            <p className="eyebrow">
+              <span className="eyebrow__dot" />
+              Performance
+            </p>
+            <h2 id="settings-performance-title" className="section-title section-title--sm">
+              Effect level
+            </h2>
+            <p className="section-lead">
+              Choose how much visual effect AGgems draws. The glass look, gem, and colors stay the
+              same at every level; only the cost of drawing them changes. Lower levels use less
+              battery and keep phones smooth.
+            </p>
+          </header>
+
+          <div className="settings-panel">
+            <div className="setting-row">
+              <div className="set-field__text">
+                <span className="set-field__label" id="settings-quality-label">
+                  Effect level
+                </span>
+                <p className="set-field__help">
+                  {qualityOption.blurb} Active level now: <strong>{QUALITY_LABELS[activeQuality]}</strong>
+                  {settings.perfMode === 'auto' ? ' (picked for this device).' : '.'}
+                </p>
+              </div>
+              <div className="settings-quality" role="group" aria-labelledby="settings-quality-label">
+                <div className="seg">
+                  {QUALITY_OPTIONS.map((option) => {
+                    const active = option.id === settings.perfMode;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        className={`seg__btn${active ? ' is-active' : ''}`}
+                        aria-pressed={active}
+                        onClick={() => {
+                          setSettings({ perfMode: option.id });
+                          setResetDone(false);
+                        }}
+                      >
+                        {option.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+            <div className="setting-row">
+              <p className="set-field__help settings-quality__note">
+                High uses full background particles and glass blur. Balanced uses fewer particles
+                and lighter blur. Low removes blur and stops looping motion, and suits older phones
+                and low-power modes. Your device's reduced-motion setting still turns off motion at
+                every level.
+              </p>
+            </div>
+          </div>
+        </motion.section>
+
         {/* ── Opening ────────────────────────────────────────────────────── */}
         <motion.section
           id="startup"
@@ -343,8 +417,8 @@ export default function Settings() {
           <div>
             <h2>Reset all settings</h2>
             <p>
-              Puts color, gem shape, opening, and touch controls back to their defaults. Stored
-              BIOS files are not removed. Sound and privacy choices are kept.
+              Puts color, gem shape, performance, opening, and touch controls back to their
+              defaults. Stored BIOS files are not removed. Sound and privacy choices are kept.
             </p>
           </div>
           <div className="settings-reset__action">
