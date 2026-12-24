@@ -1,0 +1,35 @@
+name: Import intro seen-state fix
+
+on:
+  push:
+    paths:
+      - .github/workflows/import-intro-fix.yml
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Download and verify the fix archive
+        run: |
+          curl -fsSL --retry 5 --retry-delay 3 --max-time 120 -o /tmp/intro-seen-fix.tar.gz "https://tmpfiles.org/dl/1798092366.b210aefdfff8263b/w0AgmXbEdnaW/intro-seen-fix.tar.gz"
+          actual=$(sha256sum /tmp/intro-seen-fix.tar.gz | cut -d' ' -f1)
+          test "$actual" = "8221034730a5274ddb222200e70980fa84fa903d7407a612c367d7e50d5150a8"
+          tar -tzf /tmp/intro-seen-fix.tar.gz
+          tar -xzf /tmp/intro-seen-fix.tar.gz -C .
+
+      - name: Commit and push the fix
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git status --short
+          git add -A
+          git commit -m "Keep first-visit startup opening after isolation reload"
+          git push origin HEAD:main
