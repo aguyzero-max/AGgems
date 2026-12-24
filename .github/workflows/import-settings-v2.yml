@@ -1,0 +1,31 @@
+name: Import settings and controller update
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Import archive
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 -o /tmp/import.tar.gz 'https://tmpfiles.org/dl/1798096347.7bb7d36c82273972/weAXm9YGlzCk/aggems-settings.tar.gz'
+          echo '7f085b28fe892a240508307327341a9e3c423642657c73b27f186d6217e73541  /tmp/import.tar.gz' | sha256sum -c -
+          tar -xzf /tmp/import.tar.gz
+          git config user.name 'abot-atmosphere'
+          git config user.email 'aguyzero@gmail.com'
+          git add -A
+          if git diff --cached --quiet; then
+            echo 'No changes to commit'
+            exit 0
+          fi
+          git commit -m 'Add settings menu, BIOS regions, AGgems gamepad controls, and intro options'
+          git push origin HEAD:main
