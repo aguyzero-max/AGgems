@@ -69,16 +69,12 @@ export default function About() {
           <div className="about-facts" aria-label="Quick facts">
             <span className="pill">
               <UserRound size={13} aria-hidden="true" />
-              16 years old
+              17 years old
             </span>
             <span className="pill">he / him</span>
             <span className="pill">
               <Clapperboard size={13} aria-hidden="true" />
               Animating
-            </span>
-            <span className="pill">
-              <Music2 size={13} aria-hidden="true" />
-              Producing beats
             </span>
           </div>
 
