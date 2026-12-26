@@ -14,6 +14,7 @@ import {
 import { PageShell } from '../components/PageShell';
 import { GemMark } from '../components/GemMark';
 import { XMark } from '../components/XMark';
+import { useDuoViewport } from '../hooks/useDuoViewport';
 import { fadeUp, scaleIn, springSnappy, staggerContainer } from '../lib/motion';
 import { CONSOLES } from '../data/consoles';
 
@@ -88,8 +89,14 @@ const ACTIONS: Action[] = [
  * be the thing people remember.
  */
 export default function Home() {
+  const viewport = useDuoViewport();
+  // Open inner display in landscape (wide and near-square): lay the page out
+  // as two panes, the gem on the left and the action grid on the right.
+  // Phones, desktops and portrait tablets keep the centered single composition.
+  const duoOpen =
+    viewport.isNearSquare && viewport.isWide && viewport.isLandscape && viewport.width >= 740;
   return (
-    <PageShell className="home-page" size="wide">
+    <PageShell className={`home-page${duoOpen ? ' home-page--duo-open' : ''}`} size="wide">
       <section className="hero" aria-labelledby="hero-title">
         <motion.p className="hero__kicker glass glass--refract" data-glass variants={fadeUp}>
           <span className="pulse-dot" aria-hidden="true" />

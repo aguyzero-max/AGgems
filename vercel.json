@@ -5,7 +5,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!assets/|icons/|audio/|favicon\\.svg|og-image\\.jpg|manifest\\.webmanifest|sw\\.js|robots\\.txt|sitemap\\.xml|emulator-frame\\.html).*)",
+      "source": "/((?!assets/|icons/|audio/|splash/|favicon\\.svg|og-image\\.jpg|manifest\\.webmanifest|sw\\.js|robots\\.txt|sitemap\\.xml|emulator-frame\\.html).*)",
       "destination": "/index.html"
     }
   ],
@@ -20,6 +20,10 @@
     },
     {
       "source": "/audio/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }]
+    },
+    {
+      "source": "/splash/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }]
     },
     {

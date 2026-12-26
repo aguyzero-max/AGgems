@@ -1,0 +1,674 @@
+/* ════════════════════════════════════════════════════════════════════════════
+   FOLDABLE / iPHONE DUO SUPPORT
+   Loaded after the page styles and before performance.css, so the effect levels
+   still have the last word on blur and motion.
+
+   The state comes from useDuoViewport (src/hooks/useDuoViewport.ts):
+     html[data-posture]      closed | open | split | unknown
+     html[data-viewport]     narrow | wide | mid
+     html[data-near-square]  true | false
+     html[data-landscape]    true | false
+     .page[data-duo]         narrow | wide | mid   (set per page by PageShell)
+
+   No rule here looks at a device model or user agent. Everything adapts to
+   the real available width, height and safe areas, so the closed outer
+   display, the open inner display, Split View, tablets, desktops and Android
+   foldables all get a sensible layout.
+
+   Safe areas
+   ──────────
+   env(safe-area-inset-*) is applied to every edge on its own. On a foldable
+   the top (camera / Dynamic Island region), bottom (home gesture), left and
+   right (hinge side, Split View outer-edge controls) are often asymmetric, so
+   left is never reused for right. Apple folds every reserved region (camera,
+   Dynamic Island, home indicator, Split View controls) into those four values;
+   there are no extra per-region variables to read. The four tokens below are
+   the only place the insets enter the layout:
+
+     --duo-safe-t / --duo-safe-r / --duo-safe-b / --duo-safe-l
+
+   In Split View an extra edge guard (--duo-guard-*) keeps primary actions off
+   the shared edge even when the system reports a zero inset. Backgrounds,
+   ambient light, the player iframe and the hero halo stay full-bleed and
+   ignore the safe areas on purpose.
+
+   The effect level still applies: performance.css is loaded after this file
+   and turns off blur, loops and transitions on Low, and uses lighter blur on
+   Balanced, including for the dual-pane panel and Focus Mode pill.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --duo-guard-r: 0px;
+  --duo-guard-l: 0px;
+  --duo-safe-t: env(safe-area-inset-top, 0px);
+  --duo-safe-r: max(env(safe-area-inset-right, 0px), var(--duo-guard-r));
+  --duo-safe-b: env(safe-area-inset-bottom, 0px);
+  --duo-safe-l: max(env(safe-area-inset-left, 0px), var(--duo-guard-l));
+}
+
+/* Split View: keep controls a little away from the shared outer edge. */
+html[data-posture="split"] {
+  --duo-guard-r: 10px;
+  --duo-guard-l: 10px;
+}
+
+/* ── Safe areas on the page frame and chrome ─────────────────────────────── */
+
+.page {
+  padding:
+    calc(128px + var(--duo-safe-t))
+    calc(28px + var(--duo-safe-r))
+    calc(88px + var(--duo-safe-b))
+    calc(28px + var(--duo-safe-l));
+}
+
+.page--narrow {
+  padding-top: calc(148px + var(--duo-safe-t));
+}
+
+.home-page {
+  padding-top: calc(102px + var(--duo-safe-t));
+  padding-bottom: calc(70px + var(--duo-safe-b));
+}
+
+.emulator-page {
+  padding-top: calc(24px + var(--duo-safe-t));
+  padding-bottom: calc(76px + var(--duo-safe-b));
+}
+
+.settings-page {
+  padding-bottom: calc(80px + var(--duo-safe-b));
+}
+
+.settings-section {
+  scroll-margin-top: calc(96px + var(--duo-safe-t));
+}
+
+.site-header-wrap {
+  top: calc(16px + var(--duo-safe-t));
+  padding: 0 calc(16px + var(--duo-safe-r)) 0 calc(16px + var(--duo-safe-l));
+}
+
+.skip-link {
+  top: calc(12px + var(--duo-safe-t));
+  left: calc(12px + var(--duo-safe-l));
+}
+
+.version-rail {
+  bottom: calc(10px + var(--duo-safe-b));
+}
+
+.modal-backdrop {
+  padding:
+    calc(24px + var(--duo-safe-t))
+    calc(24px + var(--duo-safe-r))
+    calc(24px + var(--duo-safe-b))
+    calc(24px + var(--duo-safe-l));
+}
+
+.privacy-banner {
+  right: calc(var(--duo-safe-r) + 8px);
+  left: calc(var(--duo-safe-l) + 8px);
+  width: auto;
+  max-width: 900px;
+  margin: 0 auto;
+  bottom: calc(46px + var(--duo-safe-b));
+}
+
+@media (max-width: 780px) {
+  .page {
+    padding-right: calc(24px + var(--duo-safe-r));
+    padding-left: calc(24px + var(--duo-safe-l));
+  }
+
+  .home-page {
+    padding-top: calc(92px + var(--duo-safe-t));
+  }
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding:
+      calc(104px + var(--duo-safe-t))
+      calc(18px + var(--duo-safe-r))
+      calc(86px + var(--duo-safe-b))
+      calc(18px + var(--duo-safe-l));
+  }
+
+  .page--narrow {
+    padding-top: calc(112px + var(--duo-safe-t));
+  }
+
+  .home-page {
+    padding-top: calc(88px + var(--duo-safe-t));
+    padding-bottom: calc(64px + var(--duo-safe-b));
+  }
+
+  .emulator-page {
+    padding-top: calc(14px + var(--duo-safe-t));
+    padding-bottom: calc(70px + var(--duo-safe-b));
+  }
+
+  .modal-backdrop {
+    padding:
+      calc(14px + var(--duo-safe-t))
+      calc(14px + var(--duo-safe-r))
+      calc(14px + var(--duo-safe-b))
+      calc(14px + var(--duo-safe-l));
+  }
+
+  .privacy-banner {
+    bottom: calc(42px + var(--duo-safe-b));
+  }
+}
+
+@media (max-width: 420px) {
+  .page {
+    padding-right: calc(14px + var(--duo-safe-r));
+    padding-left: calc(14px + var(--duo-safe-l));
+  }
+
+  .site-header-wrap {
+    top: calc(10px + var(--duo-safe-t));
+    padding: 0 calc(10px + var(--duo-safe-r)) 0 calc(10px + var(--duo-safe-l));
+  }
+}
+
+@media (max-height: 560px) and (max-width: 900px) {
+  .home-page {
+    padding-top: calc(82px + var(--duo-safe-t));
+  }
+}
+
+/* ── Open inner display: compact landscape (≈890 × 626) ──────────────────── */
+
+/* A little less headroom above the fold on a landscape open display, so the
+   first screen shows real content instead of only the header gap. */
+@media (orientation: landscape) and (min-width: 700px) and (max-width: 1024px) and (max-height: 700px) {
+  .page {
+    padding-top: calc(96px + var(--duo-safe-t));
+  }
+
+  .page--narrow {
+    padding-top: calc(104px + var(--duo-safe-t));
+  }
+
+  .emulator-page {
+    padding-top: calc(18px + var(--duo-safe-t));
+  }
+
+  .emu-hero {
+    margin-bottom: 20px;
+  }
+}
+
+/* Home on the open inner display: two panes. The gem and wordmark sit on the
+   left, the bento action grid fills the right, so the whole page fits one
+   screen with no awkward single centered column. Home.tsx adds the class only
+   when the viewport is wide and near-square (the Duo inner display). */
+.home-page--duo-open {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  align-items: center;
+  column-gap: clamp(20px, 4vw, 44px);
+  padding-top: calc(84px + var(--duo-safe-t));
+  padding-bottom: calc(52px + var(--duo-safe-b));
+}
+
+.home-page--duo-open .hero {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.home-page--duo-open .hero__stage {
+  width: 236px;
+  height: 156px;
+  margin-left: -8px;
+}
+
+.home-page--duo-open .hero__halo {
+  width: 340px;
+  height: 268px;
+}
+
+.home-page--duo-open .hero__gem .gem {
+  width: 148px !important;
+  height: 148px !important;
+}
+
+.home-page--duo-open .hero__ring--a {
+  width: 268px;
+  height: 102px;
+  margin: -51px 0 0 -134px;
+}
+
+.home-page--duo-open .hero__ring--b {
+  width: 316px;
+  height: 118px;
+  margin: -59px 0 0 -158px;
+}
+
+.home-page--duo-open .hero__title {
+  justify-content: flex-start;
+  font-size: clamp(2.7rem, 8.2vw, 5.2rem);
+}
+
+.home-page--duo-open .hero__x {
+  width: clamp(34px, 4.6vw, 54px) !important;
+  height: clamp(34px, 4.6vw, 54px) !important;
+}
+
+.home-page--duo-open .hero__tagline {
+  margin-top: 18px;
+  text-align: left;
+}
+
+.home-page--duo-open .hero__lead {
+  text-align: left;
+}
+
+.home-page--duo-open .action-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  margin-top: 0;
+}
+
+.home-page--duo-open .action-wrap {
+  min-height: 92px;
+}
+
+.home-page--duo-open .action-wrap--open {
+  grid-column: span 2;
+  grid-row: auto;
+  min-height: 172px;
+}
+
+.home-page--duo-open .action-wrap--about,
+.home-page--duo-open .action-wrap--changelog {
+  grid-column: span 1;
+}
+
+.home-page--duo-open .action-card--primary .action-card__title {
+  font-size: clamp(1.7rem, 2.9vw, 2.1rem);
+}
+
+/* ── Secondary pages on medium-wide panels (700–980 px) ──────────────────── */
+
+/* The responsive layer stacks these grids to one column below 980 px. On a
+   Duo inner display or a smaller tablet window two columns read much better
+   and keep the page shorter. Phones (<= 700 px) stay single-column. */
+@media (min-width: 700px) and (max-width: 980px) {
+  .info-grid,
+  .download-grid,
+  .about-beliefs,
+  .status-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .netplay-layout {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  }
+
+  .info-updates {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+}
+
+/* Emulator library: keep four tiles per row on an open display. */
+@media (min-width: 820px) and (max-width: 1080px) {
+  .console-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Settings on an open display: use the width for the swatch and cut grids. */
+@media (min-width: 860px) and (max-width: 1080px) {
+  .settings-page .color-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .settings-page .shape-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .settings-preview__stage {
+    width: 230px;
+  }
+}
+
+/* ── Emulator session: game surface, dual pane, Focus Mode ───────────────── */
+
+.emu-session {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.emu-session__game {
+  position: relative;
+  grid-column: 1;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #020604;
+  /* Container for the chrome: inside a dual-pane column the top bar has less
+     room than the viewport, so it compacts itself with container queries
+     instead of guessing from the window width. */
+  container-type: inline-size;
+  container-name: emu-game;
+}
+
+.emu-session.is-duopane {
+  grid-template-columns: minmax(0, 1fr) clamp(248px, 30vw, 316px);
+}
+
+/* Top bar, toast, veil and drawer keep clear of every safe edge. The game
+   iframe itself stays full-bleed. */
+.emu-session__chrome {
+  padding:
+    calc(12px + var(--duo-safe-t))
+    calc(14px + var(--duo-safe-r))
+    0
+    calc(14px + var(--duo-safe-l));
+}
+
+.emu-toast {
+  top: calc(74px + var(--duo-safe-t));
+}
+
+.emu-session__veil {
+  padding:
+    calc(24px + var(--duo-safe-t))
+    calc(24px + var(--duo-safe-r))
+    calc(24px + var(--duo-safe-b))
+    calc(24px + var(--duo-safe-l));
+}
+
+.emu-drawer {
+  padding:
+    calc(18px + var(--duo-safe-t))
+    calc(18px + var(--duo-safe-r))
+    calc(30px + var(--duo-safe-b))
+    18px;
+}
+
+@media (max-width: 640px) {
+  .emu-drawer {
+    padding:
+      calc(16px + var(--duo-safe-t))
+      calc(14px + var(--duo-safe-r))
+      calc(26px + var(--duo-safe-b))
+      14px;
+  }
+}
+
+/* Chrome inside a narrower game column (dual pane): same compaction the
+   phone layout uses, driven by the container rather than the viewport. */
+@container emu-game (max-width: 640px) {
+  .emu-session__game .emu-session__chrome {
+    padding:
+      calc(8px + var(--duo-safe-t))
+      calc(8px + var(--duo-safe-r))
+      0
+      calc(8px + var(--duo-safe-l));
+  }
+
+  .emu-session__game .emu-chrome {
+    gap: 8px;
+    padding: 5px 6px;
+    border-radius: 16px;
+  }
+
+  .emu-session__game .emu-chrome__btn {
+    padding: 0 10px;
+    font-size: 0.75rem;
+  }
+
+  .emu-session__game .emu-chrome__bios,
+  .emu-session__game .emu-chrome__version,
+  .emu-session__game .emu-chrome__live-label,
+  .emu-session__game .emu-chrome__names em,
+  .emu-session__game .emu-chrome__glyph {
+    display: none;
+  }
+
+  .emu-session__game .emu-toast {
+    max-width: min(92%, 460px);
+  }
+}
+
+@container emu-game (max-width: 560px) {
+  .emu-session__game .emu-chrome__btn--controls span {
+    display: none;
+  }
+
+  .emu-session__game .emu-chrome__btn--controls {
+    width: 34px;
+    padding: 0;
+  }
+}
+
+/* In dual pane the game column ends at the panel, so the chrome inside it
+   does not need the device's right safe area (the panel owns that edge). */
+.emu-session.is-duopane .emu-session__game .emu-session__chrome {
+  padding-right: 10px;
+}
+
+/* ── Dual-pane side panel ────────────────────────────────────────────────── */
+
+.emu-side {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  grid-column: 2;
+  min-width: 0;
+  height: 100%;
+  padding:
+    calc(18px + var(--duo-safe-t))
+    calc(16px + var(--duo-safe-r))
+    calc(20px + var(--duo-safe-b))
+    16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-left: 1px solid rgba(190, 255, 227, 0.12);
+  border-radius: 0;
+  background: linear-gradient(160deg, rgba(16, 36, 28, 0.94), rgba(5, 14, 11, 0.97));
+  box-shadow: -24px 0 60px -34px rgba(0, 0, 0, 0.9);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  backdrop-filter: blur(22px) saturate(140%);
+}
+
+.emu-side__head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.emu-side__glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid color-mix(in srgb, var(--accent, var(--theme)) 30%, transparent);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--accent, var(--theme)) 10%, transparent);
+  color: var(--accent, var(--theme));
+}
+
+.emu-side__names {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.emu-side__names strong {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 550;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.emu-side__names em {
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: 0.78rem;
+  font-style: normal;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.emu-side__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  padding: 6px 12px;
+  border: 1px solid rgba(190, 255, 227, 0.12);
+  border-radius: 999px;
+  background: rgba(4, 13, 10, 0.45);
+  color: var(--ink-2);
+  font-size: 0.77rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.emu-side__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 4px 12px;
+  border: 1px solid rgba(190, 255, 227, 0.1);
+  border-radius: 16px;
+  background: rgba(4, 13, 10, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.emu-side__meta > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+}
+
+.emu-side__meta > div + div {
+  border-top: 1px solid rgba(190, 255, 227, 0.07);
+}
+
+.emu-side__meta dt {
+  flex: none;
+  color: var(--ink-4);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.emu-side__meta dd {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.emu-side__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.emu-side__btn {
+  justify-content: center;
+  width: 100%;
+  min-height: 40px;
+}
+
+.emu-side__btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.emu-side__note {
+  margin: auto 0 0;
+  padding-top: 12px;
+  border-top: 1px solid rgba(190, 255, 227, 0.08);
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  line-height: 1.55;
+}
+
+/* ── Focus Mode exit pill ────────────────────────────────────────────────── */
+
+.emu-focus-exit {
+  position: absolute;
+  top: calc(10px + var(--duo-safe-t));
+  right: calc(10px + var(--duo-safe-r));
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: auto;
+}
+
+.emu-focus-exit svg {
+  color: var(--emerald-2);
+}
+
+/* ── Touch controls on larger viewports ──────────────────────────────────── */
+
+/* On a roomy game surface the glass buttons can grow for comfort. Short
+   landscape screens keep the compact sizing from settings.css. */
+@media (min-width: 600px) and (min-height: 561px) {
+  .emu-session:not(.is-duopane) .agp[data-size="compact"] {
+    --agp-u: 0.94;
+  }
+
+  .emu-session:not(.is-duopane) .agp[data-size="medium"] {
+    --agp-u: 1.1;
+  }
+
+  .emu-session:not(.is-duopane) .agp[data-size="large"] {
+    --agp-u: 1.28;
+  }
+}
+
+/* In dual pane the game column is narrower, so the shoulders stay below the
+   top bar and the controller keeps the default size. */
+.emu-session.is-duopane .agp__shoulders {
+  top: calc(64px + var(--duo-safe-t));
+}
+
+/* ── Reduced motion ──────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .emu-side,
+  .emu-focus-exit {
+    transition: none;
+  }
+}

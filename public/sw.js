@@ -31,7 +31,7 @@
  *
  * Bump CACHE_VERSION on every production release.
  */
-const CACHE_VERSION = 'aggems-shell-v11.0.0-tilt';
+const CACHE_VERSION = 'aggems-shell-v11.0.0-duo';
 
 // e.g. "/" at a domain root, "/AGgems/" on GitHub Pages project sites.
 const BASE = new URL(self.registration.scope).pathname;
@@ -148,6 +148,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith(at('assets/')) ||
     url.pathname.startsWith(at('icons/')) ||
     url.pathname.startsWith(at('audio/')) ||
+    url.pathname.startsWith(at('splash/')) ||
     [at('favicon.svg'), at('manifest.webmanifest'), at('emulator-frame.html')].includes(url.pathname);
 
   if (!isStaticAsset) return;

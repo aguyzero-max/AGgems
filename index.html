@@ -41,8 +41,31 @@
     <!-- Icons & PWA -->
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png" />
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" sizes="180x180" />
     <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+
+    <!-- Launch screens for the foldable iPhone Duo: outer display (466×678 CSS px)
+         and inner display (626×890 / 890×626 CSS px). Images are rendered at 3x. -->
+    <link
+      rel="apple-touch-startup-image"
+      href="/splash/splash-1398x2034.png"
+      media="(device-width: 466px) and (device-height: 678px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="/splash/splash-2034x1398.png"
+      media="(device-width: 466px) and (device-height: 678px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="/splash/splash-1878x2670.png"
+      media="(device-width: 626px) and (device-height: 890px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="/splash/splash-2670x1878.png"
+      media="(device-width: 626px) and (device-height: 890px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)"
+    />
 
     <!-- Paint the dark base before CSS arrives, so there is never a white flash. -->
     <style>

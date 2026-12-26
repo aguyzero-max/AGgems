@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
+import { useDuoViewport } from '../hooks/useDuoViewport';
 import { fadeUp, staggerContainer } from '../lib/motion';
 
 interface PageShellProps {
@@ -15,9 +16,17 @@ interface PageShellProps {
  * while App.tsx handles the page-level fade/slide/blur.
  */
 export function PageShell({ children, className = '', size = 'default' }: PageShellProps) {
+  // Every page gets the shared foldable viewport state as data attributes, so
+  // CSS can adapt Home, More Info, Status, Downloads, Settings and the emulator
+  // library to the closed, open or Split View size without extra JS.
+  const viewport = useDuoViewport();
+  const widthClass = viewport.isNarrow ? 'narrow' : viewport.isWide ? 'wide' : 'mid';
   return (
     <motion.div
       className={`page page--${size} ${className}`}
+      data-duo={widthClass}
+      data-posture={viewport.postureHint}
+      data-near-square={viewport.isNearSquare ? 'true' : 'false'}
       variants={staggerContainer}
       initial="initial"
       animate="animate"

@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Route, Routes, useLocation, type Location } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
 import { AmbientBackground } from './components/AmbientBackground';
+import { DuoViewportProvider } from './components/DuoViewportProvider';
 import { Header } from './components/Header';
 import { VersionRail } from './components/VersionRail';
 import { PrivacyProvider } from './components/Privacy';
@@ -292,12 +293,16 @@ function AppShell() {
 export default function App() {
   const quality = resolveQuality(useSettings().perfMode);
   return (
-    <SoundProvider>
-      <PrivacyProvider>
-        <MotionConfig reducedMotion={quality === 'low' ? 'always' : 'user'}>
-          <AppShell />
-        </MotionConfig>
-      </PrivacyProvider>
-    </SoundProvider>
+    // DuoViewportProvider tracks size, safe areas and posture once for the
+    // whole app (see src/hooks/useDuoViewport.ts).
+    <DuoViewportProvider>
+      <SoundProvider>
+        <PrivacyProvider>
+          <MotionConfig reducedMotion={quality === 'low' ? 'always' : 'user'}>
+            <AppShell />
+          </MotionConfig>
+        </PrivacyProvider>
+      </SoundProvider>
+    </DuoViewportProvider>
   );
 }

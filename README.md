@@ -57,13 +57,14 @@ index.html                     Meta, Open Graph, JSON-LD, manifest, pre-paint da
 vercel.json                    Optional Vercel config: rewrite, COOP/COEP, caching, headers
 vite.config.ts                 Base path, React + Tailwind plugins, isolation headers, chunks
 .github/workflows/deploy.yml   Builds with VITE_BASE=/<repo>/ and deploys to GitHub Pages
-scripts/generate-assets.mjs    Sharp-based icon generation from favicon.svg
+scripts/generate-assets.mjs    Sharp-based icon and launch-screen generation from favicon.svg
 LICENSE                        CC0 1.0 Universal
 public/
   emulator-frame.html          EmulatorJS iframe bridge (boot, BIOS hot swap, input, status, activity)
   audio/startup.{mp3,ogg}      Full 6.79 s opening score from the supplied startup SFX, no fade
   favicon.svg                  Full-bleed app icon
   icons/                       32, 180, 192, 512, maskable
+  splash/                      iPhone Duo launch screens (outer 466×678, inner 626×890 / 890×626 at 3x)
   manifest.webmanifest         PWA manifest + shortcuts (scope-relative URLs)
   sw.js                        Shell service worker (production only, scope-relative)
   og-image.jpg                 1200×630 social card
@@ -87,10 +88,13 @@ src/
   hooks/
     useGlassPointer.ts         One delegated pointer listener → --mx/--my on [data-glass]
     useDeviceTilt.ts           Mobile gyroscope tilt → --tilt-x/--tilt-y + html[data-tilt]
+    useDuoViewport.ts          Foldable/iPhone Duo viewport, safe areas, posture state + engine
+
     useModalFocus.ts           Focus trap, initial focus, restore, Escape, scroll lock
     useStatusMonitor.ts        Real timed probes for the Status page
   components/
     GemMark.tsx, XMark.tsx     Faceted emerald gem and the glass-cut X
+    DuoViewportProvider.tsx    Provides the shared viewport/posture state to the whole app
     StartupIntro.tsx           Console-style opening, start gate, gem hand-off, preview mode
     Sound.tsx                  Sound provider, delegated press/hover cues, toggle
     GamepadOverlay.tsx         AGgems touch controller: glass buttons, D-pad, C-pad, stick
@@ -120,6 +124,7 @@ src/
     settings.css               Theme overrides, Settings page, touch controller, BIOS UI, drawer
     responsive.css             Breakpoints, touch degradation, short screens, reduced motion
     tilt.css                   Gyroscope tilt parallax, hero stage turn, Home gem glint
+    duo.css                    Foldable safe areas, posture layouts, dual-pane panel, Focus Mode
     performance.css            High / Balanced / Low effect levels (blur, particles, motion)
 ```
 
@@ -215,6 +220,91 @@ On touch devices that report orientation data, tilting the phone moves the page 
 - iOS 13+ needs motion permission from a real tap. The hook asks on the first tap of the page once per browser session (`sessionStorage['aggems.tilt.granted.v1']`); if the visitor declines, the site behaves exactly as before. Android and other browsers need no permission.
 - `src/styles/tilt.css` holds every visual rule behind `html[data-tilt="on"]`: page content drifts a few pixels (`translate` on `.route-main`), the ambient orbs, grid and rays shift the other way for depth, glass glare (`--mx`/`--my`) follows the tilt, and the Home gem stage turns slightly in 3D (`rotateX`/`rotateY`).
 - `gem__glint` in `GemMark.tsx` is a soft radial highlight clipped to the gem outline. It is hidden on every gem except the Home hero, where `tilt.css` slides it across the facets with the tilt values.
+
+---
+
+## Foldable and iPhone Duo support
+
+AGgems adapts to Apple’s iPhone Duo — and to any foldable, tablet, desktop window or resized browser — by reacting to the viewport that is actually available. It never looks for a device name, model or user-agent string: the web only ever sees a changing window, and foldables have no stable fingerprint to read.
+
+### Viewport and posture state
+
+`src/hooks/useDuoViewport.ts` is the single source of truth. `DuoViewportProvider` (mounted once in `App.tsx`) runs the detection engine, and pages read the shared state with `useDuoViewport()`:
+
+```ts
+{
+  width: number
+  height: number
+  aspectRatio: number
+  isNarrow: boolean       // width < 600 px: closed outer display / phone-like
+  isWide: boolean         // width >= 620 px: open inner display / tablet-like
+  isNearSquare: boolean   // min side >= 560, max side <= 1024, ratio <= 1.6:1
+  isLandscape: boolean
+  safeArea: { top, right, bottom, left }
+  postureHint: 'closed' | 'open' | 'split' | 'unknown'
+}
+```
+
+- Thresholds sit between the two Duo displays: the outer display is about 466 × 678 CSS px and the inner display about 626 × 890 / 890 × 626 CSS px. `deriveDuoViewport()` is a pure function, so the rules can be reasoned about without a browser.
+- `postureHint` is a hint, not a promise. `split` is set when the visual viewport is at least 32 px narrower than the layout viewport (system controls or a Split View edge take space); otherwise `closed` / `open` come from the width and `unknown` covers the small gap between the two thresholds. Split View also resizes the whole window, which the web cannot tell apart from a small browser window, so the layout never depends on the hint alone.
+- Listeners: `window` `resize` and `orientationchange`, `visualViewport` `resize` and `scroll`, `screen.orientation` `change`, and one shared `ResizeObserver` on `<html>`, `#root` and critical panels registered with `useDuoWatch()` (the emulator game surface registers itself).
+- Updates are throttled (90 ms trailing, leading read immediate), only state that really changed triggers a React render, and all page state — game, emulator iframe, scroll, menus, settings — is kept because nothing remounts or reloads on a resize.
+
+### CSS contract
+
+| Where | Value | Used for |
+| --- | --- | --- |
+| `html[data-posture]` | `closed`, `open`, `split`, `unknown` | Split View edge guard, layout hints |
+| `html[data-viewport]` | `narrow`, `wide`, `mid` | Width class |
+| `html[data-near-square]` | `true`, `false` | Near-square panel hints |
+| `html[data-landscape]` | `true`, `false` | Orientation hints |
+| `html.style` | `--duo-w`, `--duo-h` | Current viewport in px |
+| `.page` attributes | `data-duo`, `data-posture`, `data-near-square` | Per-page hooks set by `PageShell` |
+
+Safe areas live in `src/styles/duo.css`:
+
+```css
+--duo-safe-t: env(safe-area-inset-top, 0px);
+--duo-safe-r: max(env(safe-area-inset-right, 0px), var(--duo-guard-r));
+--duo-safe-b: env(safe-area-inset-bottom, 0px);
+--duo-safe-l: max(env(safe-area-inset-left, 0px), var(--duo-guard-l));
+```
+
+- Each edge is applied on its own everywhere (`.page`, header, privacy banner, dialogs, player chrome, drawer, controls). Left is never reused for right, because the Duo’s camera side, hinge side and Split View outer-edge controls make them asymmetric; the hidden probe element reads the same four `env(safe-area-inset-*)` values for the JS state.
+- Safari folds every reserved region (outer camera, Dynamic Island-style cutout, home gesture, Split View controls) into those four `env()` values; there are no extra per-region variables to read. In `html[data-posture="split"]` an extra 10 px guard (`--duo-guard-l/r`) keeps primary actions off the shared edge even when the browser reports zero.
+- Safe-area padding is applied only to foreground controls and content containers. The ambient background, glass surfaces, hero halo and the player iframe stay full-bleed on purpose.
+
+### Layout adaptations
+
+- **Closed outer display** (≈466 × 678): single-column layout, condensed header with menu, full-width action cards, full-screen player with compact chrome and one column of console tiles.
+- **Open inner display, landscape** (≈890 × 626): Home becomes two panes — gem and wordmark on the left, the bento action grid on the right (`home-page--duo-open`, only when the viewport is wide, near-square and landscape). More Info, Downloads, Status, About and Netplay keep two columns between 700 and 980 px instead of collapsing to one, the emulator library shows four tiles per row, Settings shows three color swatches and four gem cuts per row, and pages tighten their top spacing.
+- **Open inner display, portrait** (≈626 × 890): centered Home with a two-column action grid, two-column tile grids, full-height player.
+- **Split View**: narrower content plus the extra edge guard; no critical control sits at the shared edge.
+- `src/styles/duo.css` is loaded after the page styles and before `performance.css`, so High / Balanced / Low still control blur, motion and particles. Container queries (`container: emu-game`) compact the player chrome based on the game column, not the window.
+
+### Emulator: dual pane, Focus Mode, state preservation
+
+- **Dual pane** activates when the viewport is wide enough for both panes (width ≥ 780 px and height ≥ 480 px — the Duo inner display in landscape, tablets and desktops; never the closed phone-sized display). The game fills the left column and a Liquid Glass side panel (`emu-side`) shows the console, game file, live state, core, active BIOS, viewport size, and buttons for Controls & BIOS, full screen and Focus mode. The Controls & BIOS drawer still opens over both.
+- **Focus Mode** is automatic on that large layout: after the top bar hides (3.2 s) and the visitor keeps playing, at 6.8 s of rest the side panel hides too and the game gets the full width. A small glass “Show panel” pill, Escape, or Tab brings it back. There is also a manual Focus mode button in the side panel. If the window becomes too small (folding back to the outer display), Focus Mode ends and the normal layout returns.
+- **State and input focus**: the player iframe is never unmounted or remounted for a posture change — only its CSS box changes — so the ROM, running core and save state survive every fold, unfold and rotation. If keyboard input was with the game, focus is handed back to the iframe after the layout settles.
+- **Touch controls**: on a roomy game surface (600 px wide or more, 561 px tall or more, not in dual pane) the glass buttons scale up (compact 0.94, medium 1.1, large 1.28). In dual pane the game column is narrower, so the default size and shoulder placement are kept below the top bar.
+- **Transitions**: the side panel enters with a Motion spring (opacity + small slide). The game column itself resizes in one step instead of animating width, so the emulator canvas is resized once per fold rather than every frame. Reduced-motion visitors get no panel transition.
+
+### PWA for the Duo
+
+- `index.html` keeps `viewport-fit=cover`, `apple-mobile-web-app-capable`, `mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style: black-translucent`, and adds four `apple-touch-startup-image` launch screens: outer portrait/landscape (466 × 678 CSS px) and inner portrait/landscape (626 × 890 / 890 × 626 CSS px), rendered at 3x by `npm run assets` into `public/splash/`.
+- `public/manifest.webmanifest` stays `standalone` with `orientation: any`, adds the 180 px touch icon plus `lang`/`dir`, and keeps relative URLs so it works at a domain root and under `/AGgems/`.
+- `public/sw.js` (`CACHE_VERSION = aggems-shell-v11.0.0-duo`) caches the shell, hashed assets, icons, audio and splash images cache-first and leaves navigations network-first, so folding and going offline do not break the installed app. `vercel.json` excludes `splash/` from the SPA rewrite and caches it for a week.
+
+### How to test
+
+1. **Simulated sizes** (Chrome/Edge DevTools device toolbar, or Playwright `page.setViewportSize`): use 466 × 678 (closed portrait), 678 × 466 (closed landscape), 626 × 890 (inner portrait), 890 × 626 (inner landscape) and 890 × 626 rotated. Check `document.documentElement.dataset` shows `posture`, `viewport`, `near-square`, `landscape`, and that Home, the library, More Info, Status, Settings and `/emulator` all fit without horizontal scrolling.
+2. **Folding during play**: start a ROM, then change the viewport between 890 × 626 and 466 × 678 while it runs. The side panel should leave and return, the game must keep running, and the iframe must be the same element (state preserved). Close the display and check the side panel and Focus Mode are gone.
+3. **Focus Mode**: on 890 × 626 wait about 7 seconds without touching the screen; the top bar disappears, then the side panel hides, leaving the “Show panel” pill. Click the pill or press Escape to restore.
+4. **Safe areas and Split View**: safe-area insets only come from the real device or simulator. In Xcode’s simulator (or a Duo simulator) open the installed PWA and check that header, page content, controls and dialogs clear the camera side, hinge side and home gesture; try Split View to check the outer-edge guard. On desktop browsers the insets are 0, which is the expected fallback.
+5. **Installed PWA**: add to Home Screen from Safari, launch from the icon (the gem launch screen should match the current display), fold/unfold in standalone mode, and confirm there is no reload and no control under the camera or system gesture area.
+
+Automated checks in this repo used a real EmulatorJS core with a tiny test NES file at 890 × 626, 466 × 678 and 992 × 693: state attributes, dual pane, side panel, fold/unfold without iframe remount, automatic and manual Focus Mode, Escape/Tab/pill exit, secondary-page column counts, and desktop Home unchanged at 1440 × 900. A physical iPhone Duo was not available, so real safe-area insets and the Split View hint were not measured on hardware.
 
 ---
 
@@ -316,7 +406,8 @@ Until then, all netplay UI remains `aria-disabled` or clearly labelled preview.
 ## PWA, icons and social assets
 
 - `index.html` includes title/description, canonical, theme colour, Open Graph and Twitter tags, JSON-LD, SVG + PNG favicons, Apple touch icon, manifest (`crossorigin="use-credentials"`), and an inline dark background so first paint is never white. `public/og-image.jpg` is a 1200×630 capture of the Home hero (54 KB).
-- `public/manifest.webmanifest`: standalone display, dark theme colours, 192/512/maskable icons and two shortcuts (Open Emulator, System Status). URLs are relative to the manifest, so the same file works at a domain root and under `/AGgems/`.
+- `public/manifest.webmanifest`: standalone display, dark theme colours, 180/192/512/maskable icons and two shortcuts (Open Emulator, System Status). URLs are relative to the manifest, so the same file works at a domain root and under `/AGgems/`.
+- `npm run assets` also writes the iPhone Duo launch screens to `public/splash/` (outer 466 × 678 and inner 626 × 890 / 890 × 626 CSS px at 3x). `index.html` links them with `apple-touch-startup-image` media queries.
 - `public/sw.js` is registered in `main.tsx` **only in production**, at `${BASE_URL}sw.js` with scope `${BASE_URL}`. All cache keys derive from the registration scope. Navigations are network-first with a cached app-shell fallback; content-hashed assets, icons, manifest, the startup audio and the emulator frame are cache-first and stored on first use. Cross-origin requests and `?probe=` status checks are never intercepted. The worker also attaches the isolation headers to its responses so GitHub Pages can run the threaded PSP core; on the first visit `main.tsx` reloads once after the worker claims the page (never on Vercel, where the headers are already present). Bump `CACHE_VERSION` in `public/sw.js` whenever you change `emulator-frame.html` or the worker itself.
 - Icons are generated from the single SVG source: `npm run assets` writes `public/icons/{favicon-32,apple-touch-icon,icon-192,icon-512,maskable-512}.png`. The gem sits inside the 80% safe zone, so the same full-bleed artwork works as a maskable icon.
 - `robots.txt` and `sitemap.xml` cover all public routes.
@@ -387,6 +478,7 @@ The app is fully static; there is no API, database or server runtime. It is buil
 - PSP requires a recent desktop browser with cross-origin isolation; Safari/iOS and some embedded browsers may not provide threaded WASM.
 - The service worker caches the shell after the first production visit; if you change `emulator-frame.html`, bump `CACHE_VERSION` so returning visitors get the new bridge.
 - Status latency is measured from the visitor’s browser, not from a global monitoring network; use a dedicated uptime monitor for server-side SLOs.
+- iPhone Duo support is built from viewport and safe-area measurement only (no device sniffing). A physical Duo was not available for verification: safe-area insets, Split View detection and the installed launch screens follow Safari’s documented behaviour and were checked with simulated sizes, but not on real hardware. Split View resizing a window is indistinguishable from a small browser window, so `postureHint` is only a hint.
 - Vercel Analytics only records data when the site is served with Vercel’s `/_vercel/insights` endpoint, enabled in the Vercel dashboard, and after a visitor opts in. On GitHub Pages there is no such endpoint.
 - The first production visit on GitHub Pages reloads once after the service worker takes control so the page can become cross-origin isolated (needed for PSP). Later visits and the Vercel deployment do not reload. On browsers without threaded WebAssembly support the PSP core is unavailable and the iframe shows a clear message.
 

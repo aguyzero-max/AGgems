@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   Expand,
+  Eye,
   Info,
   LockKeyhole,
   LogOut,
@@ -18,6 +19,7 @@ import { GamepadOverlay } from './GamepadOverlay';
 import { ControlCustomizer } from './ControlCustomizer';
 import { BiosQuickSwitch } from './BiosManager';
 import { useModalFocus } from '../hooks/useModalFocus';
+import { useDuoViewport, useDuoWatch } from '../hooks/useDuoViewport';
 import { exitTween, springSoft } from '../lib/motion';
 import { FAMILY_MAP } from '../data/consoles';
 import { padLayoutFor } from '../data/gamepadLayouts';
@@ -46,6 +48,8 @@ type FrameState = {
 };
 
 const CHROME_IDLE_MS = 3200;
+/** On the open display, Focus Mode starts after this much rest. */
+const FOCUS_IDLE_MS = 6800;
 const STATE_EXPORT_TIMEOUT_MS = 1800;
 
 /**
@@ -99,6 +103,7 @@ const STATE_EXPORT_TIMEOUT_MS = 1800;
  */
 export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
   const stageRef = useRef<HTMLDivElement>(null);
+  const gameRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const chromeRef = useRef<HTMLDivElement>(null);
   const endBtnRef = useRef<HTMLButtonElement>(null);
@@ -119,6 +124,8 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
   });
   const pendingStateRef = useRef<Uint8Array | null>(null);
   const swapBusyRef = useRef(false);
+  const focusEligibleRef = useRef(false);
+  const lastBoxRef = useRef({ width: 0, height: 0 });
   const handleSwapStateRef = useRef<(message: FrameStateMessage) => void>(() => {});
 
   const [frameState, setFrameState] = useState<FrameState>({ state: 'loading' });
@@ -134,8 +141,12 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
     () => typeof window !== 'undefined' && window.matchMedia('(any-pointer: coarse)').matches,
   );
   const [touchDetected, setTouchDetected] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
 
   const settings = useSettings();
+  const viewport = useDuoViewport();
+  // The game surface is a critical panel: re-measure when its box changes.
+  useDuoWatch(gameRef);
   const { gameConsole, core, gameName, file } = session;
   const accent = FAMILY_MAP[gameConsole.family];
   const isRunning = frameState.state === 'running';
@@ -146,9 +157,20 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
     settings.touchControls !== 'off' &&
     (settings.touchControls === 'always' || coarsePointer || touchDetected);
 
+  // Dual-pane (open inner display / wide window): game plus a glass side
+  // panel. Needs real landscape room; the Duo inner display is ~890 x 626,
+  // so the closed outer display (466 x 678) and portrait phones never enter
+  // it. Decided from the viewport, never from a device name.
+  const dualPaneEligible = viewport.isWide && viewport.width >= 780 && viewport.height >= 480;
+  const dualPane = dualPaneEligible && !focusMode;
+
   runningRef.current = isRunning;
   drawerOpenRef.current = drawerOpen;
   chromeHiddenRef.current = chromeHidden;
+  focusEligibleRef.current = dualPaneEligible && isRunning && !drawerOpen;
+  if (lastBoxRef.current.width === 0) {
+    lastBoxRef.current = { width: viewport.width, height: viewport.height };
+  }
 
   // ── Touch / coarse pointer detection for Auto mode ───────────────────────
   useEffect(() => {
@@ -175,6 +197,7 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
 
   const scheduleIdle = useCallback(() => {
     clearIdleTimer();
+    const startedAt = performance.now();
     const tick = () => {
       // Never hide while a game is not running, while the drawer is open, or
       // while a keyboard user is focused inside the bar.
@@ -183,11 +206,30 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
         drawerOpenRef.current ||
         chromeRef.current?.contains(document.activeElement)
       ) {
-        idleTimer.current = window.setTimeout(tick, 1200);
+        idleTimer.current = window.setTimeout(tick, 900);
         return;
       }
-      idleTimer.current = null;
-      setChromeHidden(true);
+      const elapsed = performance.now() - startedAt;
+      const eligible = focusEligibleRef.current;
+      // Open display: after the bar is hidden and the visitor keeps playing,
+      // Focus Mode hides the side panel too.
+      if (elapsed >= FOCUS_IDLE_MS && eligible && chromeHiddenRef.current) {
+        idleTimer.current = null;
+        setFocusMode(true);
+        return;
+      }
+      if (elapsed >= CHROME_IDLE_MS) {
+        if (!chromeHiddenRef.current) {
+          setChromeHidden(true);
+          idleTimer.current = eligible
+            ? window.setTimeout(tick, Math.max(50, FOCUS_IDLE_MS - elapsed))
+            : null;
+          return;
+        }
+        idleTimer.current = eligible ? window.setTimeout(tick, 400) : null;
+        return;
+      }
+      idleTimer.current = window.setTimeout(tick, CHROME_IDLE_MS - elapsed);
     };
     idleTimer.current = window.setTimeout(tick, CHROME_IDLE_MS);
   }, [clearIdleTimer]);
@@ -196,6 +238,18 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
     setChromeHidden(false);
     scheduleIdle();
   }, [scheduleIdle]);
+
+  const enterFocusMode = useCallback(() => {
+    clearIdleTimer();
+    setChromeHidden(true);
+    setFocusMode(true);
+  }, [clearIdleTimer]);
+
+  const exitFocusMode = useCallback(() => {
+    setFocusMode(false);
+    setChromeHidden(false);
+    wakeChrome();
+  }, [wakeChrome]);
 
   // Start the idle countdown once a game is actually running; reveal the bar
   // again whenever loading begins or a new session mounts.
@@ -213,19 +267,70 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
     wakeChrome();
   }, [drawerOpen, wakeChrome]);
 
+  // Focus Mode: hides the top bar and the side panel so the open display shows
+  // almost nothing but the game. It ends as soon as the window is no longer
+  // large enough (for example after folding back to the outer display).
+  useEffect(() => {
+    if (!focusMode) return;
+    clearIdleTimer();
+    setChromeHidden(true);
+  }, [focusMode, clearIdleTimer]);
+
+  useEffect(() => {
+    if (dualPaneEligible || !focusMode) return;
+    setFocusMode(false);
+    wakeChrome();
+  }, [dualPaneEligible, focusMode, wakeChrome]);
+
+  // Escape leaves Focus Mode for keyboard users.
+  useEffect(() => {
+    if (!focusMode) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') exitFocusMode();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [focusMode, exitFocusMode]);
+
+  // After a fold or unfold the iframe keeps its element, its ROM and the core
+  // state (nothing remounts). If keyboard input was with the game, hand focus
+  // straight back so the next key still reaches the core.
+  useEffect(() => {
+    const last = lastBoxRef.current;
+    if (last.width === viewport.width && last.height === viewport.height) return;
+    lastBoxRef.current = { width: viewport.width, height: viewport.height };
+    if (!isRunning) return;
+    const iframe = iframeRef.current;
+    if (!iframe) return;
+    const active = document.activeElement;
+    if (active === iframe || active === document.body || active === null) {
+      window.requestAnimationFrame(() => {
+        try {
+          iframe.focus({ preventScroll: true });
+          iframe.contentWindow?.focus();
+        } catch {
+          // Focus hand-back is best effort.
+        }
+      });
+    }
+  }, [viewport.width, viewport.height, isRunning]);
+
   // Tab reveals the hidden bar and puts focus on its first control, so keyboard
   // users always have a way back to End session, Controls, and fullscreen.
+  // In Focus Mode it also restores the side panel.
   useEffect(() => {
     if (!chromeHidden || drawerOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Tab') return;
       event.preventDefault();
+      if (focusMode) setFocusMode(false);
+      setChromeHidden(false);
       wakeChrome();
       window.requestAnimationFrame(() => endBtnRef.current?.focus({ preventScroll: true }));
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [chromeHidden, drawerOpen, wakeChrome]);
+  }, [chromeHidden, drawerOpen, focusMode, wakeChrome]);
 
   // Hide the fixed version rail while a game is on screen and clear timers.
   useEffect(() => {
@@ -433,7 +538,7 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
   return createPortal(
     <motion.div
       ref={stageRef}
-      className="emu-session"
+      className={`emu-session${dualPane ? ' is-duopane' : ''}${focusMode ? ' is-focus' : ''}`}
       role="region"
       aria-label={`${gameConsole.fullName} emulator: ${gameName}`}
       initial={{ opacity: 0, scale: 0.965, borderRadius: 32 }}
@@ -441,6 +546,10 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
       exit={{ opacity: 0, scale: 0.97, transition: exitTween }}
       onPointerMove={handleStagePointerMove}
     >
+      {/* Game surface. It stays mounted across posture changes so the emulator
+          never reloads; only its box resizes. It is also a CSS container so
+          the chrome can compact itself inside a narrower dual-pane column. */}
+      <div ref={gameRef} className="emu-session__game">
       <iframe
         key={frameKey}
         ref={iframeRef}
@@ -620,6 +729,116 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
           <Info size={15} aria-hidden="true" />
           <span>{toast}</span>
         </div>
+      )}
+
+      {/* Focus Mode: one small glass pill brings the panel and bar back. */}
+      {focusMode && (
+        <motion.button
+          key="emu-focus-exit"
+          type="button"
+          className="emu-focus-exit glass glass--refract"
+          data-glass
+          initial={{ opacity: 0, y: -10, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1, transition: springSoft }}
+          whileTap={{ scale: 0.95 }}
+          onClick={exitFocusMode}
+        >
+          <Eye size={15} aria-hidden="true" />
+          <span>Show panel</span>
+        </motion.button>
+      )}
+      </div>
+
+      {/* Open display / wide window side panel: console facts, live state and
+          quick actions beside the game. Hidden again by Focus Mode. */}
+      {dualPane && (
+        <motion.aside
+          key="emu-side"
+          className="emu-side glass glass--strong"
+          aria-label="Player panel"
+          style={{ '--accent': accent.accent } as CSSProperties}
+          initial={{ opacity: 0, x: 28 }}
+          animate={{ opacity: 1, x: 0, transition: springSoft }}
+        >
+          <header className="emu-side__head">
+            <span className="emu-side__glyph" aria-hidden="true">
+              <ConsoleGlyph kind={gameConsole.glyph} size={22} />
+            </span>
+            <span className="emu-side__names">
+              <strong>{gameConsole.name}</strong>
+              <em title={gameName}>{gameName}</em>
+            </span>
+          </header>
+
+          <div className="emu-side__live" aria-live="polite">
+            <span className={`pulse-dot${isRunning ? '' : ' pulse-dot--idle'}`} aria-hidden="true" />
+            <span>
+              {isRunning ? 'Running' : frameState.state === 'error' ? 'Core did not start' : 'Loading'}
+            </span>
+          </div>
+
+          <dl className="emu-side__meta">
+            <div>
+              <dt>Console</dt>
+              <dd>{gameConsole.fullName}</dd>
+            </div>
+            <div>
+              <dt>Core</dt>
+              <dd>{core}</dd>
+            </div>
+            {loadedBiosLabel && (
+              <div>
+                <dt>BIOS</dt>
+                <dd>{loadedBiosLabel}</dd>
+              </div>
+            )}
+            <div>
+              <dt>Display</dt>
+              <dd>
+                {Math.round(viewport.width)} × {Math.round(viewport.height)}
+              </dd>
+            </div>
+          </dl>
+
+          <div className="emu-side__actions">
+            <button
+              type="button"
+              className="btn btn--primary btn--compact emu-side__btn"
+              onClick={() => {
+                wakeChrome();
+                setDrawerOpen(true);
+              }}
+            >
+              <SlidersHorizontal size={15} aria-hidden="true" />
+              Controls &amp; BIOS
+            </button>
+            <button
+              type="button"
+              className="btn btn--ghost btn--compact emu-side__btn"
+              onClick={toggleFullscreen}
+            >
+              {isFullscreen ? (
+                <Minimize2 size={15} aria-hidden="true" />
+              ) : (
+                <Expand size={15} aria-hidden="true" />
+              )}
+              {isFullscreen ? 'Exit full screen' : 'Full screen'}
+            </button>
+            <button
+              type="button"
+              className="btn btn--ghost btn--compact emu-side__btn"
+              onClick={enterFocusMode}
+            >
+              <Eye size={15} aria-hidden="true" />
+              Focus mode
+            </button>
+          </div>
+
+          <p className="emu-side__note">
+            Focus mode hides this panel and the top bar after a few seconds of rest. The game
+            keeps running when you fold or unfold — nothing reloads.
+          </p>
+        </motion.aside>
       )}
 
       {/* Controls & BIOS drawer */}
