@@ -8,10 +8,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '12.0.0',
+    date: '26 Dec 2026',
+    title: 'Tuned for every screen',
+    current: true,
+    changes: [
+      'iPhone Duo and foldable support: the Home page, lists and player rearrange between the outer display, the open inner display and Split View. Controls clear the camera, hinge and home gesture areas, and the background still reaches every edge.',
+      'The player opens a glass side panel on wide screens with console facts, BIOS and quick actions. Focus mode hides it after a short rest, and the game keeps running when you fold or unfold.',
+      'A new Settings page lets you pick the site colour, gem shape and effect level, replay the opening, store BIOS files by region, and adjust the AGgems touch gamepad.',
+      'A new AGgems touch gamepad replaces the built-in mobile buttons. Set its layout, size, style, hand and opacity for each console.',
+      'A first-visit tour introduces the site, and the opening plays the full soundtrack behind a console-style start gate.',
+      'On touch phones, tilting the phone shifts the page a little and moves the shine on the Home gem. Effect levels (Auto, High, Balanced, Low) let each device draw only what it can handle smoothly.',
+      'The player bar now hides itself after a few seconds of rest, and new launch screens and icons cover both iPhone Duo displays.',
+    ],
+  },
+  {
     version: '11.0.0',
     date: '23 Dec 2026',
     title: 'Liquid Emerald Glass',
-    current: true,
     changes: [
       'A new Liquid Glass design system across every screen, with emerald refraction that follows your pointer.',
       'The emulator now lives inside the app: pick a console, drop a ROM, and play with no page reloads.',

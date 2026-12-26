@@ -9,8 +9,8 @@ import { fadeUp } from '../lib/motion';
 
 /**
  * Changelog. The newest release gets a full glass feature card; older
- * releases sit on a quiet timeline. Version 11.0.0 is the Liquid Glass rebuild
- * described in README.md.
+ * releases sit on a quiet timeline. Data lives in src/data/changelog.ts and
+ * the current version comes from src/data/version.ts.
  */
 export default function Changelog() {
   const [latest, ...older] = CHANGELOG;
@@ -41,7 +41,7 @@ export default function Changelog() {
         <div className="changelog-feature__body">
           <p className="eyebrow">
             <span className="eyebrow__dot" />
-            The big rebuild
+            The latest release
           </p>
           <h2>{latest.title}</h2>
           <ul className="changelog-changes">
@@ -86,7 +86,7 @@ export default function Changelog() {
 
       <motion.div className="cta-row" variants={fadeUp}>
         <Link to="/emulator" className="btn btn--primary">
-          Try version 11
+          Try version {latest.version.split('.')[0]}
           <ArrowRight size={16} aria-hidden="true" />
         </Link>
         <Link to="/" className="btn btn--ghost">
@@ -94,7 +94,7 @@ export default function Changelog() {
         </Link>
       </motion.div>
 
-      <InlineFooter note="Changelog entries from 5.7.0 onward are kept for history." />
+      <InlineFooter note="Older releases, from the Liquid Emerald Glass revamp back to 5.7.0, stay here for history." />
     </PageShell>
   );
 }

@@ -1,6 +1,6 @@
 # AGgems X — Liquid Emerald Glass
 
-**Version 11.0.0 — Made by AGuyProductions**
+**Version 12.0.0 — Made by AGuyProductions**
 
 A complete rebuild of the original AGgems site as a production-ready, single-page, multi-console emulator, hosted on GitHub Pages at **[aguyzero-max.github.io/AGgems](https://aguyzero-max.github.io/AGgems/)** from the public repository **[aguyzero-max/AGgems](https://github.com/aguyzero-max/AGgems)**. The green gem identity stays; the material, motion and architecture are new. Built with **Vite 8 + React 19 + TypeScript + Motion (motion/react) + Tailwind CSS v4 utilities + hand-written CSS layers**, with **EmulatorJS** embedded in an isolated same-origin iframe. Menu sounds come from **UI SFX (`uisfx`)** and a short console-style opening uses the supplied startup clip. A Settings page lets each visitor recolor the site, reshape the gem, pick a performance level for their device, control the opening, store region BIOS files, and customize an AGgems touch controller that replaces EmulatorJS's mobile buttons.
 
@@ -74,7 +74,7 @@ src/
   App.tsx                      Startup gate, route stage machine, lazy routes, gem bridge, Header/Rail
   index.css                    Tailwind import + CSS layer order
   data/
-    version.ts                 VERSION = '11.0.0' source of truth
+    version.ts                 VERSION = '12.0.0' source of truth
     consoles.ts                26 systems, families, cores, extensions, search
     bios.ts                    BIOS consoles, region catalogue and canonical file names
     gamepadLayouts.ts          Per-console touch controller layouts and RetroPad inputs
@@ -102,7 +102,7 @@ src/
     BiosManager.tsx            Region-categorized BIOS library + in-emulator hot-swap list
     AmbientBackground.tsx      Fixed orbs, light rays, shard field, noise
     Header.tsx                 Floating glass nav + mobile menu (morphs out on /emulator)
-    VersionRail.tsx            Fixed “Version 11.0.0 — Made by AGuyProductions”
+    VersionRail.tsx            Fixed “Version 12.0.0 — Made by AGuyProductions”
     Privacy.tsx                Consent context, banner, preferences dialog, analytics gate
     PageShell.tsx              Page/PageHeader stagger containers
     ConsoleGlyph.tsx           Line-art console hardware icons
@@ -294,7 +294,7 @@ Safe areas live in `src/styles/duo.css`:
 
 - `index.html` keeps `viewport-fit=cover`, `apple-mobile-web-app-capable`, `mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style: black-translucent`, and adds four `apple-touch-startup-image` launch screens: outer portrait/landscape (466 × 678 CSS px) and inner portrait/landscape (626 × 890 / 890 × 626 CSS px), rendered at 3x by `npm run assets` into `public/splash/`.
 - `public/manifest.webmanifest` stays `standalone` with `orientation: any`, adds the 180 px touch icon plus `lang`/`dir`, and keeps relative URLs so it works at a domain root and under `/AGgems/`.
-- `public/sw.js` (`CACHE_VERSION = aggems-shell-v11.0.0-duo`) caches the shell, hashed assets, icons, audio and splash images cache-first and leaves navigations network-first, so folding and going offline do not break the installed app. `vercel.json` excludes `splash/` from the SPA rewrite and caches it for a week.
+- `public/sw.js` (`CACHE_VERSION = aggems-shell-v12.0.0`) caches the shell, hashed assets, icons, audio and splash images cache-first and leaves navigations network-first, so folding and going offline do not break the installed app. `vercel.json` excludes `splash/` from the SPA rewrite and caches it for a week.
 
 ### How to test
 
@@ -332,7 +332,7 @@ Automated checks in this repo used a real EmulatorJS core with a tiny test NES f
 5. The bridge (`public/emulator-frame.html`) creates a blob URL for the ROM inside its own document, sets `EJS_player`, `EJS_core`, `EJS_gameUrl`, `EJS_gameName`, `EJS_pathtodata`, `EJS_startOnLoaded`, `EJS_ready` and `EJS_onGameStart`, then injects `https://cdn.emulatorjs.org/stable/data/loader.js` with `crossorigin="anonymous"`. `EJS_threads` is set for `psp`. The BIOS `File` is handed directly to `EJS_biosUrl`; EmulatorJS reads `File.name`, so AGgems renames each upload to the canonical name the core expects (`bios_CD_U.bin`, `bios_CD_J.bin`, `scph5501.bin`, `saturn_bios.bin`, etc.).
 6. `EJS_ready` hides the frame’s own boot card and reports “Starting the game…”. `EJS_onGameStart` reports `running` and lifts the glass veil; after a BIOS swap it first applies the supplied save state (best effort, with a short safety timeout). A 2.5 s fallback after `EJS_ready` covers cores that start without firing the callback. A 50 s watchdog and a loader `onerror` handler produce a legible error state with a way back to the library.
 7. EmulatorJS owns keyboard/gamepad input inside its iframe. The frame hides EmulatorJS’s built-in virtual gamepad and receives AGgems `input` messages that call `gameManager.simulateInput(0, index, value)`.
-8. The Glass top bar offers End session, game name, BIOS pill, Running/Loading pulse, `v11.0.0`, Controls, and fullscreen. It hides after about 3.2 s of idle while running; reaching the top edge or pressing Tab reveals it. Controls opens a drawer with the shared touch-control customizer and, for systems that use one, the BIOS hot-swap list. Ending returns to the library with focus restored to the first console card, search/filters intact. The fixed version rail is hidden while a game is active (`html[data-emulator-session="true"]`).
+8. The Glass top bar offers End session, game name, BIOS pill, Running/Loading pulse, `v12.0.0`, Controls, and fullscreen. It hides after about 3.2 s of idle while running; reaching the top edge or pressing Tab reveals it. Controls opens a drawer with the shared touch-control customizer and, for systems that use one, the BIOS hot-swap list. Ending returns to the library with focus restored to the first console card, search/filters intact. The fixed version rail is hidden while a game is active (`html[data-emulator-session="true"]`).
 
 ### Isolation headers (important for PSP)
 
@@ -463,7 +463,7 @@ The app is fully static; there is no API, database or server runtime. It is buil
 - **Springs for touch, tweens for exits.** Anything the visitor pushes, hovers or drags uses spring physics. Anything leaving uses a fast tween so it never adds bounce or latency.
 - **Honest features.** Netplay is a designed preview, not a fake room. Status numbers are real probes, including gaps on failure. Privacy is opt-in analytics with essential-only as the default close action. The emulator tells the truth about loading, errors and PSP requirements.
 - **Local-first by construction.** ROM files never touch a network boundary in our code: parent → `postMessage` → blob URL inside the iframe. That is also why zero uploads is a factual claim on the Emulator page.
-- **Continuity with the old site.** Name, gem motif, dark green palette, version line, tagline, page set, console focus, AGuyProductions personality and the EmulatorJS engine all remain; the version is bumped to 11.0.0 and the library lists 26 systems, with Atari 5200, TurboGrafx-16 and WonderSwan Color added to the systems the old site offered.
+- **Continuity with the old site.** Name, gem motif, dark green palette, version line, tagline, page set, console focus, AGuyProductions personality and the EmulatorJS engine all remain; the version is bumped to 12.0.0 and the library lists 26 systems, with Atari 5200, TurboGrafx-16 and WonderSwan Color added to the systems the old site offered.
 
 ---
 

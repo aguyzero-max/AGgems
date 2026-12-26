@@ -31,7 +31,7 @@
  *
  * Bump CACHE_VERSION on every production release.
  */
-const CACHE_VERSION = 'aggems-shell-v11.0.0-duo';
+const CACHE_VERSION = 'aggems-shell-v12.0.0';
 
 // e.g. "/" at a domain root, "/AGgems/" on GitHub Pages project sites.
 const BASE = new URL(self.registration.scope).pathname;
