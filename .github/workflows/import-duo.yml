@@ -1,0 +1,35 @@
+name: Import Duo files (temporary)
+
+on:
+  push:
+    paths:
+      - '.github/workflows/import-duo.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download and unpack
+        run: |
+          curl -fsSL "https://tmpfiles.org/dl/1798266550.b59b03e6ed348ec9/wJAKN4g2JxPO/aggems-duo.tgz" -o /tmp/import.tgz
+          tar -xzf /tmp/import.tgz -C .
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Add iPhone Duo support: viewport, safe areas, dual-pane player"
+            git push
+          fi
