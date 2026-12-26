@@ -1,0 +1,29 @@
+name: Sync v12 files (temporary)
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-v12.yml'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download bundle
+        run: curl -fsSL 'https://tmpfiles.org/dl/1798267296.bb41a0a198be5839/wqAPNl6TVDLm/aggems-v12.tgz' -o /tmp/bundle.tgz
+      - name: Extract bundle
+        run: tar -xzf /tmp/bundle.tgz -C .
+      - name: Commit changes
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add src/data/version.ts src/data/changelog.ts src/pages/Changelog.tsx public/sw.js package.json package-lock.json README.md
+          if git diff --cached --quiet; then
+            echo 'No changes to commit'
+          else
+            git commit -m 'Bump to version 12.0.0 and update changelog'
+            git push
+          fi
