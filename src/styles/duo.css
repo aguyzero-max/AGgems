@@ -395,6 +395,22 @@ html[data-posture="split"] {
     18px;
 }
 
+.emu-bindings-layer {
+  padding:
+    calc(12px + var(--duo-safe-t))
+    calc(12px + var(--duo-safe-r))
+    calc(12px + var(--duo-safe-b))
+    calc(12px + var(--duo-safe-l));
+}
+
+.emu-bindings {
+  padding:
+    calc(14px + var(--duo-safe-t))
+    calc(16px + var(--duo-safe-r))
+    calc(12px + var(--duo-safe-b))
+    calc(16px + var(--duo-safe-l));
+}
+
 @media (max-width: 640px) {
   .emu-drawer {
     padding:
@@ -438,14 +454,35 @@ html[data-posture="split"] {
   .emu-session__game .emu-toast {
     max-width: min(92%, 460px);
   }
-}
 
-@container emu-game (max-width: 560px) {
-  .emu-session__game .emu-chrome__btn--controls span {
+  .emu-session__game .emu-bindings {
+    gap: 6px;
+    padding: 12px 12px 10px;
+    border-radius: 20px;
+  }
+
+  .emu-session__game .emu-bindings__lead {
     display: none;
   }
 
-  .emu-session__game .emu-chrome__btn--controls {
+  .emu-session__game .emu-bindings__stage {
+    padding: 6px 2px;
+    border-radius: 14px;
+  }
+
+  .emu-session__game .emu-bindings__hint {
+    font-size: 0.68rem;
+  }
+}
+
+@container emu-game (max-width: 560px) {
+  .emu-session__game .emu-chrome__btn--controls span,
+  .emu-session__game .emu-chrome__btn--bindings span {
+    display: none;
+  }
+
+  .emu-session__game .emu-chrome__btn--controls,
+  .emu-session__game .emu-chrome__btn--bindings {
     width: 34px;
     padding: 0;
   }
@@ -454,6 +491,10 @@ html[data-posture="split"] {
 /* In dual pane the game column ends at the panel, so the chrome inside it
    does not need the device's right safe area (the panel owns that edge). */
 .emu-session.is-duopane .emu-session__game .emu-session__chrome {
+  padding-right: 10px;
+}
+
+.emu-session.is-duopane .emu-session__game .emu-bindings-layer {
   padding-right: 10px;
 }
 

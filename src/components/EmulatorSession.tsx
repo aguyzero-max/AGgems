@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Expand,
   Eye,
+  Gamepad2,
   Info,
   LockKeyhole,
   LogOut,
@@ -16,6 +17,7 @@ import {
 import { GemMark } from './GemMark';
 import { ConsoleGlyph } from './ConsoleGlyph';
 import { GamepadOverlay } from './GamepadOverlay';
+import { ControllerBindings, type ConnectedGamepad } from './ControllerBindings';
 import { ControlCustomizer } from './ControlCustomizer';
 import { BiosQuickSwitch } from './BiosManager';
 import { useModalFocus } from '../hooks/useModalFocus';
@@ -31,6 +33,9 @@ import {
   PARENT_SOURCE,
   type EmulatorSessionPayload,
   type FrameActivityMessage,
+  type FrameControlBinding,
+  type FrameControlsMessage,
+  type FrameGamepadMessage,
   type FrameStateMessage,
   type FrameStatusMessage,
 } from '../lib/emulator';
@@ -51,6 +56,20 @@ const CHROME_IDLE_MS = 3200;
 /** On the open display, Focus Mode starts after this much rest. */
 const FOCUS_IDLE_MS = 6800;
 const STATE_EXPORT_TIMEOUT_MS = 1800;
+
+type ToastKind = 'info' | 'controller';
+
+/** Turn a Gamepad API id into a short name for notifications. */
+function friendlyControllerName(raw: string | undefined): string {
+  let name = (raw ?? '').trim();
+  if (!name) return 'External controller';
+  name = name
+    .replace(/\s*\([^()]*?(?:vendor|product|standard gamepad)[^()]*?\)/gi, '')
+    .replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return name || 'External controller';
+}
 
 /**
  * Immersive player.
@@ -109,9 +128,13 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
   const endBtnRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const drawerHeadingRef = useRef<HTMLHeadingElement>(null);
+  const bindingsRef = useRef<HTMLDivElement>(null);
+  const bindingsHeadingRef = useRef<HTMLHeadingElement>(null);
   const bootedRef = useRef(false);
   const idleTimer = useRef<number | null>(null);
   const drawerOpenRef = useRef(false);
+  const bindingsOpenRef = useRef(false);
+  const gamepadsRef = useRef<Map<number, ConnectedGamepad>>(new Map());
   const runningRef = useRef(false);
   const chromeHiddenRef = useRef(false);
   const awaitingStateRef = useRef(false);
@@ -136,7 +159,10 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
   const [loadedBiosLabel, setLoadedBiosLabel] = useState<string | null>(session.biosLabel);
   const [swapBusy, setSwapBusy] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [bindingsOpen, setBindingsOpen] = useState(false);
+  const [controls, setControls] = useState<Record<string, FrameControlBinding> | null>(null);
+  const [gamepads, setGamepads] = useState<ConnectedGamepad[]>([]);
+  const [toast, setToast] = useState<{ message: string; icon: ToastKind } | null>(null);
   const [coarsePointer, setCoarsePointer] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(any-pointer: coarse)').matches,
   );
@@ -166,8 +192,9 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
 
   runningRef.current = isRunning;
   drawerOpenRef.current = drawerOpen;
+  bindingsOpenRef.current = bindingsOpen;
   chromeHiddenRef.current = chromeHidden;
-  focusEligibleRef.current = dualPaneEligible && isRunning && !drawerOpen;
+  focusEligibleRef.current = dualPaneEligible && isRunning && !drawerOpen && !bindingsOpen;
   if (lastBoxRef.current.width === 0) {
     lastBoxRef.current = { width: viewport.width, height: viewport.height };
   }
@@ -204,6 +231,7 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
       if (
         !runningRef.current ||
         drawerOpenRef.current ||
+        bindingsOpenRef.current ||
         chromeRef.current?.contains(document.activeElement)
       ) {
         idleTimer.current = window.setTimeout(tick, 900);
@@ -261,11 +289,11 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
     }
   }, [isRunning, wakeChrome, clearIdleTimer]);
 
-  // Drawer state changes keep the bar awake. While the drawer is open, the
-  // idle tick keeps re-arming without hiding.
+  // Drawer / bindings state changes keep the bar awake. While either is open,
+  // the idle tick keeps re-arming without hiding.
   useEffect(() => {
     wakeChrome();
-  }, [drawerOpen, wakeChrome]);
+  }, [drawerOpen, bindingsOpen, wakeChrome]);
 
   // Focus Mode: hides the top bar and the side panel so the open display shows
   // almost nothing but the game. It ends as soon as the window is no longer
@@ -319,7 +347,7 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
   // users always have a way back to End session, Controls, and fullscreen.
   // In Focus Mode it also restores the side panel.
   useEffect(() => {
-    if (!chromeHidden || drawerOpen) return;
+    if (!chromeHidden || drawerOpen || bindingsOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Tab') return;
       event.preventDefault();
@@ -330,7 +358,7 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [chromeHidden, drawerOpen, focusMode, wakeChrome]);
+  }, [chromeHidden, drawerOpen, bindingsOpen, focusMode, wakeChrome]);
 
   // Hide the fixed version rail while a game is on screen and clear timers.
   useEffect(() => {
@@ -347,11 +375,91 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
     };
   }, []);
 
-  const showToast = useCallback((message: string) => {
-    setToast(message);
+  const showToast = useCallback((message: string, icon: ToastKind = 'info') => {
+    setToast({ message, icon });
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToast(null), 5200);
   }, []);
+
+  // ── External controller notifications ────────────────────────────────────
+  const handleGamepadEvent = useCallback(
+    (state: 'connected' | 'disconnected', rawId: string, index: number) => {
+      const map = gamepadsRef.current;
+      if (state === 'connected') {
+        const name = friendlyControllerName(rawId);
+        const id = rawId || name;
+        const existing = map.get(index);
+        if (existing && existing.id === id) return;
+        map.set(index, { index, id, name });
+        setGamepads(Array.from(map.values()).sort((a, b) => a.index - b.index));
+        showToast(`Controller connected: ${name}.`, 'controller');
+        return;
+      }
+      const existing = map.get(index);
+      map.delete(index);
+      if (!existing) return;
+      setGamepads(Array.from(map.values()).sort((a, b) => a.index - b.index));
+      showToast(`${existing.name} disconnected.`, 'controller');
+    },
+    [showToast],
+  );
+
+  useEffect(() => {
+    const onConnected = (event: Event) => {
+      const pad = (event as GamepadEvent).gamepad;
+      if (!pad) return;
+      handleGamepadEvent('connected', pad.id ?? '', typeof pad.index === 'number' ? pad.index : 0);
+    };
+    const onDisconnected = (event: Event) => {
+      const pad = (event as GamepadEvent).gamepad;
+      if (!pad) return;
+      handleGamepadEvent(
+        'disconnected',
+        pad.id ?? '',
+        typeof pad.index === 'number' ? pad.index : 0,
+      );
+    };
+    window.addEventListener('gamepadconnected', onConnected);
+    window.addEventListener('gamepaddisconnected', onDisconnected);
+    return () => {
+      window.removeEventListener('gamepadconnected', onConnected);
+      window.removeEventListener('gamepaddisconnected', onDisconnected);
+    };
+  }, [handleGamepadEvent]);
+
+  // ── Controller bindings bridge ───────────────────────────────────────────
+  const requestControls = useCallback(() => {
+    const target = iframeRef.current?.contentWindow;
+    if (!target) return;
+    target.postMessage(
+      { source: PARENT_SOURCE, type: 'controls-get' },
+      window.location.origin,
+    );
+  }, []);
+
+  const sendControlSet = useCallback((index: number, keyCode: number) => {
+    const target = iframeRef.current?.contentWindow;
+    if (!target) return;
+    target.postMessage(
+      { source: PARENT_SOURCE, type: 'controls-set', index, keyCode },
+      window.location.origin,
+    );
+  }, []);
+
+  const requestControlsReset = useCallback(() => {
+    const target = iframeRef.current?.contentWindow;
+    if (!target) return;
+    target.postMessage(
+      { source: PARENT_SOURCE, type: 'controls-reset' },
+      window.location.origin,
+    );
+  }, []);
+
+  // Ask the running frame for its current controller scheme whenever the
+  // Bindings menu opens (or the core restarts while it is open).
+  useEffect(() => {
+    if (bindingsOpen && isRunning) requestControls();
+  }, [bindingsOpen, isRunning, requestControls]);
 
   // ── BIOS hot swap ────────────────────────────────────────────────────────
   const performSwap = (
@@ -377,6 +485,8 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
     swapBusyRef.current = false;
     bootedRef.current = false;
 
+    setBindingsOpen(false);
+    setControls(null);
     setSwapBusy(false);
     setLoadedBiosId(entry.id);
     setLoadedBiosLabel(label);
@@ -457,7 +567,13 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
       if (event.source !== iframeRef.current?.contentWindow) return;
-      const data = event.data as FrameStatusMessage | FrameActivityMessage | FrameStateMessage | null;
+      const data = event.data as
+        | FrameStatusMessage
+        | FrameActivityMessage
+        | FrameStateMessage
+        | FrameControlsMessage
+        | FrameGamepadMessage
+        | null;
       if (!data || data.source !== FRAME_SOURCE) return;
 
       if (data.type === 'activity') {
@@ -470,13 +586,21 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
         handleSwapStateRef.current(data);
         return;
       }
+      if (data.type === 'controls') {
+        setControls(data.controls);
+        return;
+      }
+      if (data.type === 'gamepad') {
+        handleGamepadEvent(data.state, data.id, data.index);
+        return;
+      }
       if (data.type === 'status') {
         setFrameState({ state: data.state, message: data.message, detail: data.detail });
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [wakeChrome]);
+  }, [wakeChrome, handleGamepadEvent]);
 
   // Track fullscreen changes triggered by either our button or Escape.
   useEffect(() => {
@@ -535,6 +659,15 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   useModalFocus(drawerOpen, closeDrawer, drawerRef, drawerHeadingRef);
 
+  const closeBindings = useCallback(() => setBindingsOpen(false), []);
+  useModalFocus(bindingsOpen, closeBindings, bindingsRef, bindingsHeadingRef);
+  const openBindings = useCallback(() => {
+    wakeChrome();
+    setDrawerOpen(false);
+    setFocusMode(false);
+    setBindingsOpen(true);
+  }, [wakeChrome]);
+
   return createPortal(
     <motion.div
       ref={stageRef}
@@ -573,7 +706,7 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
       )}
 
       {/* AGgems per-console touch controller (replaces the EmulatorJS pad) */}
-      {showPad && !drawerOpen && (
+      {showPad && !drawerOpen && !bindingsOpen && (
         <GamepadOverlay
           layout={padLayout}
           consoleName={gameConsole.fullName}
@@ -696,6 +829,18 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
             <span className="emu-chrome__version">v{VERSION}</span>
             <button
               type="button"
+              className="emu-chrome__btn emu-chrome__btn--bindings"
+              aria-label="Controller bindings"
+              aria-haspopup="dialog"
+              aria-expanded={bindingsOpen}
+              disabled={!isRunning}
+              onClick={openBindings}
+            >
+              <Gamepad2 size={15} aria-hidden="true" />
+              <span>Bindings</span>
+            </button>
+            <button
+              type="button"
               className="emu-chrome__btn emu-chrome__btn--controls"
               aria-label="Controls and BIOS"
               aria-haspopup="dialog"
@@ -725,11 +870,59 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
       </div>
 
       {toast && (
-        <div className="emu-toast" role="status" aria-live="polite">
-          <Info size={15} aria-hidden="true" />
-          <span>{toast}</span>
+        <div
+          className={`emu-toast${toast.icon === 'controller' ? ' emu-toast--controller' : ''}`}
+          role="status"
+          aria-live="polite"
+        >
+          {toast.icon === 'controller' ? (
+            <Gamepad2 size={15} aria-hidden="true" />
+          ) : (
+            <Info size={15} aria-hidden="true" />
+          )}
+          <span>{toast.message}</span>
         </div>
       )}
+
+      {/* Controller bindings: a translucent board over the game showing the
+          console's own controller vector, arrowed key labels and live lights. */}
+      <AnimatePresence>
+        {bindingsOpen && (
+          <motion.div
+            className="emu-bindings-layer"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: { duration: 0.22 } }}
+            exit={{ opacity: 0, transition: { duration: 0.18 } }}
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) closeBindings();
+            }}
+          >
+            <motion.div
+              ref={bindingsRef}
+              className="emu-bindings-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="emu-bindings-title"
+              tabIndex={-1}
+              initial={{ opacity: 0, y: 16, scale: 0.975 }}
+              animate={{ opacity: 1, y: 0, scale: 1, transition: springSoft }}
+              exit={{ opacity: 0, y: 10, scale: 0.98, transition: { duration: 0.18, ease: 'easeIn' } }}
+            >
+              <ControllerBindings
+                consoleId={gameConsole.id}
+                consoleName={gameConsole.fullName}
+                controls={controls}
+                ready={Boolean(controls)}
+                gamepads={gamepads}
+                headingRef={bindingsHeadingRef}
+                onClose={closeBindings}
+                onReset={requestControlsReset}
+                onSetControl={sendControlSet}
+              />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Focus Mode: one small glass pill brings the panel and bar back. */}
       {focusMode && (
@@ -811,6 +1004,15 @@ export function EmulatorSession({ session, onEnd }: EmulatorSessionProps) {
             >
               <SlidersHorizontal size={15} aria-hidden="true" />
               Controls &amp; BIOS
+            </button>
+            <button
+              type="button"
+              className="btn btn--ghost btn--compact emu-side__btn"
+              disabled={!isRunning}
+              onClick={openBindings}
+            >
+              <Gamepad2 size={15} aria-hidden="true" />
+              Controller bindings
             </button>
             <button
               type="button"

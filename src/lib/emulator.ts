@@ -44,10 +44,36 @@ export type FrameStateMessage = {
   data: Uint8Array | null;
 };
 
+/** One EmulatorJS control binding for player 1, keyed by RetroPad input index. */
+export interface FrameControlBinding {
+  /** EmulatorJS key name, e.g. "enter" or "up arrow". Empty when unbound. */
+  key: string;
+  /** Browser keyCode after EmulatorJS setupKeys(), or 0 when unbound. */
+  keyCode: number;
+  /** EmulatorJS gamepad label (value2), e.g. "BUTTON_1" or "DPAD_UP". */
+  pad: string;
+}
+
+export type FrameControlsMessage = {
+  source: typeof FRAME_SOURCE;
+  type: 'controls';
+  controls: Record<string, FrameControlBinding> | null;
+};
+
+export type FrameGamepadMessage = {
+  source: typeof FRAME_SOURCE;
+  type: 'gamepad';
+  state: 'connected' | 'disconnected';
+  id: string;
+  index: number;
+};
+
 export type FrameToParentMessage =
   | FrameStatusMessage
   | FrameActivityMessage
-  | FrameStateMessage;
+  | FrameStateMessage
+  | FrameControlsMessage
+  | FrameGamepadMessage;
 
 export type ParentBootMessage = {
   source: typeof PARENT_SOURCE;
@@ -75,4 +101,27 @@ export type ParentExportStateMessage = {
   type: 'export-state';
 };
 
-export type ParentToFrameMessage = ParentBootMessage | ParentInputMessage | ParentExportStateMessage;
+export type ParentControlsGetMessage = {
+  source: typeof PARENT_SOURCE;
+  type: 'controls-get';
+};
+
+export type ParentControlsSetMessage = {
+  source: typeof PARENT_SOURCE;
+  type: 'controls-set';
+  index: number;
+  keyCode: number;
+};
+
+export type ParentControlsResetMessage = {
+  source: typeof PARENT_SOURCE;
+  type: 'controls-reset';
+};
+
+export type ParentToFrameMessage =
+  | ParentBootMessage
+  | ParentInputMessage
+  | ParentExportStateMessage
+  | ParentControlsGetMessage
+  | ParentControlsSetMessage
+  | ParentControlsResetMessage;

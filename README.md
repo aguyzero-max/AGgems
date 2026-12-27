@@ -60,7 +60,7 @@ vite.config.ts                 Base path, React + Tailwind plugins, isolation he
 scripts/generate-assets.mjs    Sharp-based icon and launch-screen generation from favicon.svg
 LICENSE                        CC0 1.0 Universal
 public/
-  emulator-frame.html          EmulatorJS iframe bridge (boot, BIOS hot swap, input, status, activity)
+  emulator-frame.html          EmulatorJS iframe bridge (boot, BIOS hot swap, input, bindings, gamepads, skin)
   audio/startup.{mp3,ogg}      Full 6.79 s opening score from the supplied startup SFX, no fade
   favicon.svg                  Full-bleed app icon
   icons/                       32, 180, 192, 512, maskable
@@ -78,6 +78,7 @@ src/
     consoles.ts                26 systems, families, cores, extensions, search
     bios.ts                    BIOS consoles, region catalogue and canonical file names
     gamepadLayouts.ts          Per-console touch controller layouts and RetroPad inputs
+    controllerVectors.tsx      Per-console controller vector drawings + key callouts for the Bindings menu
     changelog.ts               Release history rendered by the Changelog page
   lib/
     motion.ts                  Spring/tween tokens + shared variants
@@ -98,6 +99,8 @@ src/
     StartupIntro.tsx           Console-style opening, start gate, gem hand-off, preview mode
     Sound.tsx                  Sound provider, delegated press/hover cues, toggle
     GamepadOverlay.tsx         AGgems touch controller: glass buttons, D-pad, C-pad, stick
+    ControllerBindings.tsx     Translucent bindings menu: key capture, live lights, controller names
+    ControllerVector.tsx       Renders a console's controller vector, arrowed key chips and lit states
     ControlCustomizer.tsx      Shared touch-control options + live preview (Settings and in-game)
     BiosManager.tsx            Region-categorized BIOS library + in-emulator hot-swap list
     AmbientBackground.tsx      Fixed orbs, light rays, shard field, noise
@@ -108,7 +111,7 @@ src/
     ConsoleGlyph.tsx           Line-art console hardware icons
     CategoryArt.tsx            Holographic hardware silhouettes for More Info
     RomDropDialog.tsx          Portal dialog: pick/drop ROM (+ library BIOS selector per region)
-    EmulatorSession.tsx        Portal immersive player, auto-hiding chrome, Controls drawer, BIOS hot swap
+    EmulatorSession.tsx        Portal immersive player, auto-hiding chrome, Controls drawer, Bindings menu, BIOS hot swap
     ResponseChart.tsx          Hand-drawn-feeling cubic-bezier response-time chart
     InlineFooter.tsx           Per-page footer + Privacy choices link
   pages/                       Home, Emulator, Settings, MoreInfo, Downloads, Netplay,
@@ -294,7 +297,7 @@ Safe areas live in `src/styles/duo.css`:
 
 - `index.html` keeps `viewport-fit=cover`, `apple-mobile-web-app-capable`, `mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style: black-translucent`, and adds four `apple-touch-startup-image` launch screens: outer portrait/landscape (466 × 678 CSS px) and inner portrait/landscape (626 × 890 / 890 × 626 CSS px), rendered at 3x by `npm run assets` into `public/splash/`.
 - `public/manifest.webmanifest` stays `standalone` with `orientation: any`, adds the 180 px touch icon plus `lang`/`dir`, and keeps relative URLs so it works at a domain root and under `/AGgems/`.
-- `public/sw.js` (`CACHE_VERSION = aggems-shell-v12.0.0`) caches the shell, hashed assets, icons, audio and splash images cache-first and leaves navigations network-first, so folding and going offline do not break the installed app. `vercel.json` excludes `splash/` from the SPA rewrite and caches it for a week.
+- `public/sw.js` (`CACHE_VERSION = aggems-shell-v12.0.1`) caches the shell, hashed assets, icons, audio and splash images cache-first and leaves navigations network-first, so folding and going offline do not break the installed app. `vercel.json` excludes `splash/` from the SPA rewrite and caches it for a week.
 
 ### How to test
 
@@ -322,17 +325,22 @@ Automated checks in this repo used a real EmulatorJS core with a tiny test NES f
    { source: 'aggems-parent', type: 'boot', core, gameName, file, biosFile, biosLabel, loadState }
    { source: 'aggems-parent', type: 'input', index, value }       // touch controller input
    { source: 'aggems-parent', type: 'export-state' }              // before a BIOS hot swap
+   { source: 'aggems-parent', type: 'controls-get' }              // read player-1 bindings
+   { source: 'aggems-parent', type: 'controls-set', index, keyCode } // rebind one input
+   { source: 'aggems-parent', type: 'controls-reset' }            // restore EmulatorJS defaults
 
    // frame → parent
    { source: 'aggems-frame', type: 'status', state: 'loading' | 'running' | 'error', message?, detail? }
    { source: 'aggems-frame', type: 'activity' }
    { source: 'aggems-frame', type: 'state', supported, data }     // save-state snapshot, or null
+   { source: 'aggems-frame', type: 'controls', controls }         // { [input]: { key, keyCode, pad } } or null
+   { source: 'aggems-frame', type: 'gamepad', state: 'connected' | 'disconnected', id, index }
    ```
 
-5. The bridge (`public/emulator-frame.html`) creates a blob URL for the ROM inside its own document, sets `EJS_player`, `EJS_core`, `EJS_gameUrl`, `EJS_gameName`, `EJS_pathtodata`, `EJS_startOnLoaded`, `EJS_ready` and `EJS_onGameStart`, then injects `https://cdn.emulatorjs.org/stable/data/loader.js` with `crossorigin="anonymous"`. `EJS_threads` is set for `psp`. The BIOS `File` is handed directly to `EJS_biosUrl`; EmulatorJS reads `File.name`, so AGgems renames each upload to the canonical name the core expects (`bios_CD_U.bin`, `bios_CD_J.bin`, `scph5501.bin`, `saturn_bios.bin`, etc.).
+5. The bridge (`public/emulator-frame.html`) creates a blob URL for the ROM inside its own document, sets `EJS_player`, `EJS_core`, `EJS_gameUrl`, `EJS_gameName`, `EJS_pathtodata`, `EJS_startOnLoaded`, `EJS_ready` and `EJS_onGameStart`, then injects `https://cdn.emulatorjs.org/stable/data/loader.js` with `crossorigin="anonymous"`. It also sets `EJS_color = '#4af0b4'` and passes `EJS_Buttons` to hide EmulatorJS's Control Settings, cache manager, save export/import and exit icons, and injects a `#game`-scoped CSS skin (glass emerald pill bar, settings popup, popups, volume slider, tooltips). `EJS_threads` is set for `psp`. The BIOS `File` is handed directly to `EJS_biosUrl`; EmulatorJS reads `File.name`, so AGgems renames each upload to the canonical name the core expects (`bios_CD_U.bin`, `bios_CD_J.bin`, `scph5501.bin`, `saturn_bios.bin`, etc.).
 6. `EJS_ready` hides the frame’s own boot card and reports “Starting the game…”. `EJS_onGameStart` reports `running` and lifts the glass veil; after a BIOS swap it first applies the supplied save state (best effort, with a short safety timeout). A 2.5 s fallback after `EJS_ready` covers cores that start without firing the callback. A 50 s watchdog and a loader `onerror` handler produce a legible error state with a way back to the library.
-7. EmulatorJS owns keyboard/gamepad input inside its iframe. The frame hides EmulatorJS’s built-in virtual gamepad and receives AGgems `input` messages that call `gameManager.simulateInput(0, index, value)`.
-8. The Glass top bar offers End session, game name, BIOS pill, Running/Loading pulse, `v12.0.0`, Controls, and fullscreen. It hides after about 3.2 s of idle while running; reaching the top edge or pressing Tab reveals it. Controls opens a drawer with the shared touch-control customizer and, for systems that use one, the BIOS hot-swap list. Ending returns to the library with focus restored to the first console card, search/filters intact. The fixed version rail is hidden while a game is active (`html[data-emulator-session="true"]`).
+7. EmulatorJS owns keyboard/gamepad input inside its iframe. The frame hides EmulatorJS’s built-in virtual gamepad and Control Settings button, receives AGgems `input` messages that call `gameManager.simulateInput(0, index, value)`, and exposes player-1 bindings (`EJS_emulator.controls[0]`) through `controls-get/set/reset`. EmulatorJS’s own gamepad handler already polls `navigator.getGamepads()`; the bridge wraps its `connected`/`disconnected` listeners without replacing them, forwards the controller id to the parent and keeps the gamepad assigned to player 1.
+8. The Glass top bar offers End session, game name, BIOS pill, Running/Loading pulse, `v12.0.0`, Bindings, Controls, and fullscreen. It hides after about 3.2 s of idle while running; reaching the top edge or pressing Tab reveals it. Controls opens a drawer with the shared touch-control customizer and, for systems that use one, the BIOS hot-swap list. Bindings opens a translucent board over the game: a console-specific controller vector (NES, SNES, N64, Game Boy, Genesis and Genesis 6-button for CD/32X, PlayStation, handhelds, joysticks, arcade stick, keyboard notice, etc.), key chips with arrowed leaders to each button, click-to-rebind, Reset defaults, and live lighting from keys and Gamepad API buttons/axes. EmulatorJS’s restyled bottom bar auto-hides after 3 seconds; the skin uses the site’s forest glass, emerald accent and rounded shapes. External controller connections show a toast with the controller name, and the Bindings menu lists connected pads. Ending returns to the library with focus restored to the first console card, search/filters intact. The fixed version rail is hidden while a game is active (`html[data-emulator-session="true"]`).
 
 ### Isolation headers (important for PSP)
 
@@ -472,7 +480,8 @@ The app is fully static; there is no API, database or server runtime. It is buil
 - No game ROMs, BIOS files, save-state cloud or accounts are included. Saves live inside EmulatorJS’s in-browser storage for the current session/browser.
 - Netplay is a preview only (see above).
 - Sound starts only after a click or key press unless the browser allows audible autoplay. By default the opening appears once per tab session on Home; enable “Play the opening every time Home loads” in Settings to replay it on each fresh Home load, or use the Preview button. Visitors who prefer reduced motion skip the automatic opening.
-- BIOS hot swapping restarts the emulator core. Save states are restored when the core supports them; otherwise the game starts fresh. Real EmulatorJS cores were not launched in the automated browser checks of the controller and hot-swap protocol; those checks used a mocked frame.
+- BIOS hot swapping restarts the emulator core. Save states are restored when the core supports them; otherwise the game starts fresh. The BIOS hot-swap protocol checks use a mocked frame; real NES and Genesis cores were launched in the automated browser checks for the skin, auto-hide timing, bindings bridge, key lighting and gamepad detection.
+- External controller detection and lighting were checked with simulated Gamepad API devices and synthetic connect/disconnect events, not with a physical controller. Controller names are shortened from the browser’s Gamepad id string.
 - UI SFX cues are synthesized at runtime, so play them in a real browser to check volume on the target device. The intro score is the full supplied `startup.wav` with no fade or gain change; replace `public/audio/startup.{mp3,ogg}` to change it and bump `CACHE_VERSION` in `public/sw.js`.
 - EmulatorJS cores load from the public CDN by default; first launch needs a connection. Self-host them for offline use.
 - PSP requires a recent desktop browser with cross-origin isolation; Safari/iOS and some embedded browsers may not provide threaded WASM.
